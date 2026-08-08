@@ -1,0 +1,1048 @@
+     1→"use client";
+     2→
+     3→import { useEffect, useMemo, useState } from "react";
+     4→import { motion, AnimatePresence } from "framer-motion";
+     5→import {
+     6→  Activity,
+     7→  AlertCircle,
+     8→  Camera,
+     9→  CheckCircle2,
+    10→  Flame,
+    11→  Pause,
+    12→  Play,
+    13→  Repeat,
+    14→  ScanLine,
+    15→  SkipForward,
+    16→  Square,
+    17→  Target,
+    18→  Timer,
+    19→  X,
+    20→  Zap,
+    21→} from "lucide-react";
+    22→import { useApp, currentStep } from "@/lib/store";
+    23→import { getExercise } from "@/lib/exercises";
+    24→import { fmtClock } from "@/lib/format";
+    25→import { useT } from "@/lib/i18n";
+    26→import { GlassCard, Pill, StatusDot } from "@/components/shared/primitives";
+    27→import { cn } from "@/lib/utils";
+    28→import { Button } from "@/components/ui/button";
+    29→import type { ExerciseId, RepMetric, SessionStatus } from "@/lib/types";
+    30→
+    31→// ============================================================================
+    32→// SmartMirrorView — the immersive full-screen training intelligence surface.
+    33→// Renders WITHOUT the AppShell. Drives the store's training runtime via a 1s
+    34→// tick interval, and animates a stylized pose skeleton via rAF.
+    35→// ============================================================================
+    36→
+    37→// ---------- geometry ----------
+    38→interface Vec {
+    39→  x: number;
+    40→  y: number;
+    41→}
+    42→interface Pose {
+    43→  head: Vec;
+    44→  shoulderL: Vec;
+    45→  shoulderR: Vec;
+    46→  elbowL: Vec;
+    47→  elbowR: Vec;
+    48→  wristL: Vec;
+    49→  wristR: Vec;
+    50→  hipL: Vec;
+    51→  hipR: Vec;
+    52→  kneeL: Vec;
+    53→  kneeR: Vec;
+    54→  ankleL: Vec;
+    55→  ankleR: Vec;
+    56→}
+    57→
+    58→const clamp01 = (n: number) => Math.max(0, Math.min(1, n));
+    59→const sin01 = (t: number) => Math.sin(Math.PI * clamp01(t));
+    60→const mid = (a: Vec, b: Vec): Vec => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
+    61→
+    62→// ---------- color helpers ----------
+    63→function ringColor(score: number): string {
+    64→  if (score >= 85) return "#34d399";
+    65→  if (score >= 75) return "#22d3ee";
+    66→  if (score >= 65) return "#fbbf24";
+    67→  return "#fb7185";
+    68→}
+    69→function skeletonColorFor(score: number, ready: boolean): string {
+    70→  if (ready || score === 0) return "#22d3ee";
+    71→  if (score >= 85) return "#34d399";
+    72→  if (score >= 70) return "#fbbf24";
+    73→  return "#fb7185";
+    74→}
+    75→function scoreTextClass(score: number): string {
+    76→  if (score >= 85) return "text-emerald-300";
+    77→  if (score >= 75) return "text-cyan-300";
+    78→  if (score >= 65) return "text-amber-300";
+    79→  return "text-rose-300";
+    80→}
+    81→function tempoTone(tempo: RepMetric["tempo"]): "emerald" | "rose" | "amber" {
+    82→  if (tempo === "good") return "emerald";
+    83→  if (tempo === "fast") return "rose";
+    84→  return "amber";
+    85→}
+    86→function statusTone(
+    87→  status: SessionStatus,
+    88→  paused: boolean
+    89→): "emerald" | "cyan" | "amber" | "rose" {
+    90→  if (paused) return "amber";
+    91→  switch (status) {
+    92→    case "tracking":
+    93→      return "emerald";
+    94→    case "rest":
+    95→      return "cyan";
+    96→    case "ready":
+    97→      return "cyan";
+    98→    case "completed":
+    99→      return "emerald";
+   100→    default:
+   101→      return "cyan";
+   102→  }
+   103→}
+   104→const POSITIVE_RE = /\b(good|great|solid|nice|strong|great tempo)\b/i;
+   105→function isPositiveFeedback(text: string): boolean {
+   106→  return POSITIVE_RE.test(text);
+   107→}
+   108→
+   109→// ---------- pose generators (per exercise) ----------
+   110→function poseFor(id: ExerciseId, t: number): Pose {
+   111→  switch (id) {
+   112→    case "squat": {
+   113→      const d = sin01(t);
+   114→      const headY = 50 + 30 * d;
+   115→      const shY = 85 + 30 * d;
+   116→      const elY = 125 + 30 * d;
+   117→      const wrY = 165 + 30 * d;
+   118→      const hipY = 170 + 30 * d;
+   119→      const kneeY = 225 + 5 * d;
+   120→      return {
+   121→        head: { x: 100, y: headY },
+   122→        shoulderL: { x: 78, y: shY },
+   123→        shoulderR: { x: 122, y: shY },
+   124→        elbowL: { x: 72, y: elY },
+   125→        elbowR: { x: 128, y: elY },
+   126→        wristL: { x: 70, y: wrY },
+   127→        wristR: { x: 130, y: wrY },
+   128→        hipL: { x: 84, y: hipY },
+   129→        hipR: { x: 116, y: hipY },
+   130→        kneeL: { x: 82 + 8 * d, y: kneeY },
+   131→        kneeR: { x: 118 - 8 * d, y: kneeY },
+   132→        ankleL: { x: 80, y: 275 },
+   133→        ankleR: { x: 120, y: 275 },
+   134→      };
+   135→    }
+   136→    case "push_up": {
+   137→      // Side view: head right, feet left.
+   138→      const d = sin01(t);
+   139→      const baseY = 130 + 18 * d;
+   140→      const elbowBend = 14 + 22 * d;
+   141→      return {
+   142→        head: { x: 168, y: baseY - 4 },
+   143→        shoulderL: { x: 150, y: baseY },
+   144→        shoulderR: { x: 153, y: baseY },
+   145→        elbowL: { x: 162, y: baseY + elbowBend },
+   146→        elbowR: { x: 165, y: baseY + elbowBend },
+   147→        wristL: { x: 168, y: baseY + 38 },
+   148→        wristR: { x: 170, y: baseY + 38 },
+   149→        hipL: { x: 95, y: baseY + 2 },
+   150→        hipR: { x: 98, y: baseY + 2 },
+   151→        kneeL: { x: 60, y: baseY + 4 },
+   152→        kneeR: { x: 63, y: baseY + 4 },
+   153→        ankleL: { x: 28, y: baseY - 2 },
+   154→        ankleR: { x: 31, y: baseY - 2 },
+   155→      };
+   156→    }
+   157→    case "dumbbell_shoulder_press": {
+   158→      const d = sin01(t);
+   159→      return {
+   160→        head: { x: 100, y: 50 },
+   161→        shoulderL: { x: 78, y: 85 },
+   162→        shoulderR: { x: 122, y: 85 },
+   163→        elbowL: { x: 72 + 1 * d, y: 125 - 75 * d },
+   164→        elbowR: { x: 128 - 1 * d, y: 125 - 75 * d },
+   165→        wristL: { x: 78 - 3 * d, y: 85 - 65 * d },
+   166→        wristR: { x: 120 + 3 * d, y: 85 - 65 * d },
+   167→        hipL: { x: 84, y: 170 },
+   168→        hipR: { x: 116, y: 170 },
+   169→        kneeL: { x: 82, y: 225 },
+   170→        kneeR: { x: 118, y: 225 },
+   171→        ankleL: { x: 80, y: 275 },
+   172→        ankleR: { x: 120, y: 275 },
+   173→      };
+   174→    }
+   175→    case "lunge": {
+   176→      const d = sin01(t);
+   177→      const dropY = 15 * d;
+   178→      return {
+   179→        head: { x: 100, y: 50 + dropY },
+   180→        shoulderL: { x: 78, y: 85 + dropY },
+   181→        shoulderR: { x: 122, y: 85 + dropY },
+   182→        elbowL: { x: 72, y: 125 + dropY },
+   183→        elbowR: { x: 128, y: 125 + dropY },
+   184→        wristL: { x: 70, y: 165 + dropY },
+   185→        wristR: { x: 130, y: 165 + dropY },
+   186→        hipL: { x: 84, y: 170 + dropY },
+   187→        hipR: { x: 116, y: 170 + dropY },
+   188→        kneeR: { x: 118 + 25 * d, y: 225 + 15 * d },
+   189→        kneeL: { x: 82 - 5 * d, y: 225 + 22 * d },
+   190→        ankleR: { x: 120 + 32 * d, y: 275 },
+   191→        ankleL: { x: 80 - 12 * d, y: 275 - 4 * d },
+   192→      };
+   193→    }
+   194→    case "dumbbell_biceps_curl": {
+   195→      const d = sin01(t);
+   196→      return {
+   197→        head: { x: 100, y: 50 },
+   198→        shoulderL: { x: 78, y: 85 },
+   199→        shoulderR: { x: 122, y: 85 },
+   200→        elbowL: { x: 75, y: 130 },
+   201→        elbowR: { x: 125, y: 130 },
+   202→        wristL: { x: 75 + 45 * d, y: 170 - 40 * d },
+   203→        wristR: { x: 125 - 45 * d, y: 170 - 40 * d },
+   204→        hipL: { x: 84, y: 170 },
+   205→        hipR: { x: 116, y: 170 },
+   206→        kneeL: { x: 82, y: 225 },
+   207→        kneeR: { x: 118, y: 225 },
+   208→        ankleL: { x: 80, y: 275 },
+   209→        ankleR: { x: 120, y: 275 },
+   210→      };
+   211→    }
+   212→    case "plank": {
+   213→      // Side view, near-static with subtle core shimmer.
+   214→      const shim = Math.sin(t * Math.PI * 2) * 1.2;
+   215→      const baseY = 130 + shim;
+   216→      return {
+   217→        head: { x: 168, y: baseY - 4 },
+   218→        shoulderL: { x: 150, y: baseY },
+   219→        shoulderR: { x: 153, y: baseY },
+   220→        elbowL: { x: 160, y: baseY + 22 },
+   221→        elbowR: { x: 163, y: baseY + 22 },
+   222→        wristL: { x: 168, y: baseY + 38 },
+   223→        wristR: { x: 170, y: baseY + 38 },
+   224→        hipL: { x: 95, y: baseY + 2 },
+   225→        hipR: { x: 98, y: baseY + 2 },
+   226→        kneeL: { x: 60, y: baseY + 4 },
+   227→        kneeR: { x: 63, y: baseY + 4 },
+   228→        ankleL: { x: 28, y: baseY - 2 },
+   229→        ankleR: { x: 31, y: baseY - 2 },
+   230→      };
+   231→    }
+   232→    default:
+   233→      return poseFor("squat", t);
+   234→  }
+   235→}
+   236→
+   237→const CYCLE_MS: Record<ExerciseId, number> = {
+   238→  squat: 2600,
+   239→  push_up: 2400,
+   240→  dumbbell_shoulder_press: 2600,
+   241→  lunge: 3000,
+   242→  dumbbell_biceps_curl: 2200,
+   243→  plank: 4000,
+   244→};
+   245→
+   246→// ---------- sub-components ----------
+   247→function PoseFigure({ pose, color }: { pose: Pose; color: string }) {
+   248→  const shoulderC = mid(pose.shoulderL, pose.shoulderR);
+   249→  const hipC = mid(pose.hipL, pose.hipR);
+   250→  const bones: [Vec, Vec][] = [
+   251→    [pose.shoulderL, pose.shoulderR],
+   252→    [shoulderC, hipC],
+   253→    [pose.hipL, pose.hipR],
+   254→    [pose.shoulderL, pose.elbowL],
+   255→    [pose.elbowL, pose.wristL],
+   256→    [pose.shoulderR, pose.elbowR],
+   257→    [pose.elbowR, pose.wristR],
+   258→    [pose.hipL, pose.kneeL],
+   259→    [pose.kneeL, pose.ankleL],
+   260→    [pose.hipR, pose.kneeR],
+   261→    [pose.kneeR, pose.ankleR],
+   262→  ];
+   263→  const joints: Vec[] = [
+   264→    pose.shoulderL,
+   265→    pose.shoulderR,
+   266→    pose.elbowL,
+   267→    pose.elbowR,
+   268→    pose.wristL,
+   269→    pose.wristR,
+   270→    pose.hipL,
+   271→    pose.hipR,
+   272→    pose.kneeL,
+   273→    pose.kneeR,
+   274→    pose.ankleL,
+   275→    pose.ankleR,
+   276→  ];
+   277→  return (
+   278→    <g>
+   279→      {bones.map(([a, b], i) => (
+   280→        <line
+   281→          key={`b-${i}`}
+   282→          x1={a.x}
+   283→          y1={a.y}
+   284→          x2={b.x}
+   285→          y2={b.y}
+   286→          stroke={color}
+   287→          strokeWidth={2.6}
+   288→          strokeLinecap="round"
+   289→          opacity={0.85}
+   290→        />
+   291→      ))}
+   292→      <circle
+   293→        cx={pose.head.x}
+   294→        cy={pose.head.y}
+   295→        r={9}
+   296→        fill="none"
+   297→        stroke={color}
+   298→        strokeWidth={2.6}
+   299→        opacity={0.9}
+   300→      />
+   301→      {joints.map((j, i) => (
+   302→        <circle
+   303→          key={`j-${i}`}
+   304→          cx={j.x}
+   305→          cy={j.y}
+   306→          r={3.6}
+   307→          fill={color}
+   308→          style={{ filter: `drop-shadow(0 0 5px ${color})` }}
+   309→        />
+   310→      ))}
+   311→    </g>
+   312→  );
+   313→}
+   314→
+   315→function AnimatedSkeleton({
+   316→  exerciseId,
+   317→  status,
+   318→  paused,
+   319→  formScore,
+   320→  ready,
+   321→}: {
+   322→  exerciseId: ExerciseId;
+   323→  status: SessionStatus;
+   324→  paused: boolean;
+   325→  formScore: number;
+   326→  ready: boolean;
+   327→}) {
+   328→  const [t, setT] = useState(0);
+   329→  const cycleMs = CYCLE_MS[exerciseId] ?? 2600;
+   330→
+   331→  useEffect(() => {
+   332→    if (status !== "tracking" || paused) return;
+   333→    let raf = 0;
+   334→    const startTs = performance.now();
+   335→    const loop = (now: number) => {
+   336→      const elapsed = now - startTs;
+   337→      setT((elapsed % cycleMs) / cycleMs);
+   338→      raf = requestAnimationFrame(loop);
+   339→    };
+   340→    raf = requestAnimationFrame(loop);
+   341→    return () => cancelAnimationFrame(raf);
+   342→  }, [status, paused, cycleMs, exerciseId]);
+   343→
+   344→  const pose = poseFor(exerciseId, t);
+   345→  const color = skeletonColorFor(formScore, ready);
+   346→
+   347→  return (
+   348→    <svg
+   349→      viewBox="0 0 200 320"
+   350→      className="h-full max-h-[78%] w-auto"
+   351→      preserveAspectRatio="xMidYMid meet"
+   352→    >
+   353→      <PoseFigure pose={pose} color={color} />
+   354→    </svg>
+   355→  );
+   356→}
+   357→
+   358→function FormScoreRing({ score, label }: { score: number; label: string }) {
+   359→  const r = 64;
+   360→  const c = 2 * Math.PI * r;
+   361→  const offset = c - clamp01(score / 100) * c;
+   362→  const color = ringColor(score);
+   363→  return (
+   364→    <div className="relative h-40 w-40">
+   365→      <svg viewBox="0 0 160 160" className="h-full w-full -rotate-90">
+   366→        <circle
+   367→          cx="80"
+   368→          cy="80"
+   369→          r={r}
+   370→          fill="none"
+   371→          stroke="rgba(255,255,255,0.08)"
+   372→          strokeWidth="10"
+   373→        />
+   374→        <motion.circle
+   375→          cx="80"
+   376→          cy="80"
+   377→          r={r}
+   378→          fill="none"
+   379→          stroke={color}
+   380→          strokeWidth="10"
+   381→          strokeLinecap="round"
+   382→          strokeDasharray={c}
+   383→          initial={false}
+   384→          animate={{ strokeDashoffset: offset }}
+   385→          transition={{ duration: 0.6, ease: "easeOut" }}
+   386→          style={{ filter: `drop-shadow(0 0 8px ${color}99)` }}
+   387→        />
+   388→      </svg>
+   389→      <div className="absolute inset-0 grid place-items-center">
+   390→        <div className="text-center">
+   391→          <div
+   392→            className="text-4xl font-bold tabular-nums"
+   393→            style={{ color }}
+   394→          >
+   395→            {score}
+   396→          </div>
+   397→          <div className="mt-0.5 text-[10px] uppercase tracking-wider text-muted-foreground">
+   398→            {label}
+   399→          </div>
+   400→        </div>
+   401→      </div>
+   402→    </div>
+   403→  );
+   404→}
+   405→
+   406→function RepLogRow({ rep, repNo }: { rep: RepMetric; repNo: number }) {
+   407→  return (
+   408→    <motion.div
+   409→      initial={{ opacity: 0, x: -8 }}
+   410→      animate={{ opacity: 1, x: 0 }}
+   411→      className="flex items-center gap-2 rounded-lg bg-white/[0.03] px-2 py-1.5"
+   412→    >
+   413→      <span className="w-8 text-[11px] font-medium tabular-nums text-muted-foreground">
+   414→        #{repNo}
+   415→      </span>
+   416→      {rep.valid ? (
+   417→        <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-400" />
+   418→      ) : (
+   419→        <AlertCircle className="h-3.5 w-3.5 shrink-0 text-rose-400" />
+   420→      )}
+   421→      <span
+   422→        className={cn(
+   423→          "text-sm font-semibold tabular-nums",
+   424→          scoreTextClass(rep.formScore)
+   425→        )}
+   426→      >
+   427→        {rep.formScore}
+   428→      </span>
+   429→      <Pill tone={tempoTone(rep.tempo)} className="ml-auto">
+   430→        {rep.tempo}
+   431→      </Pill>
+   432→    </motion.div>
+   433→  );
+   434→}
+   435→
+   436→// ---------- main view ----------
+   437→export function SmartMirrorView() {
+   438→  const mirror = useApp((s) => s.mirror);
+   439→  const startMirrorEngine = useApp((s) => s.startMirrorEngine);
+   440→  const pauseMirror = useApp((s) => s.pauseMirror);
+   441→  const resumeMirror = useApp((s) => s.resumeMirror);
+   442→  const nextSet = useApp((s) => s.nextSet);
+   443→  const finishMirror = useApp((s) => s.finishMirror);
+   444→  const endMirror = useApp((s) => s.endMirror);
+   445→  const tick = useApp((s) => s.tick);
+   446→  const go = useApp((s) => s.go);
+   447→  const t = useT();
+   448→
+   449→  const [confirmFinish, setConfirmFinish] = useState(false);
+   450→
+   451→  const step = useMemo(
+   452→    () => currentStep(mirror.config, mirror.planIndex),
+   453→    [mirror.config, mirror.planIndex]
+   454→  );
+   455→
+   456→  // 1s tick — drives the mirror runtime (reps, form, calories, rest, completion).
+   457→  useEffect(() => {
+   458→    if (
+   459→      mirror.status === "ready" ||
+   460→      mirror.status === "completed" ||
+   461→      mirror.paused
+   462→    ) {
+   463→      return;
+   464→    }
+   465→    const id = window.setInterval(() => tick(), 1000);
+   466→    return () => window.clearInterval(id);
+   467→  }, [mirror.status, mirror.paused, tick]);
+   468→
+   469→  // Two-click finish confirmation auto-reset.
+   470→  useEffect(() => {
+   471→    if (!confirmFinish) return;
+   472→    const id = window.setTimeout(() => setConfirmFinish(false), 2500);
+   473→    return () => window.clearTimeout(id);
+   474→  }, [confirmFinish]);
+   475→
+   476→  const handleFinish = () => {
+   477→    if (confirmFinish) {
+   478→      finishMirror();
+   479→    } else {
+   480→      setConfirmFinish(true);
+   481→    }
+   482→  };
+   483→
+   484→  function mirrorStatusLabel(status: SessionStatus, paused: boolean): string {
+   485→    if (paused) return t.mirror.pause;
+   486→    switch (status) {
+   487→      case "tracking":
+   488→        return t.mirror.trackingLabel;
+   489→      case "rest":
+   490→        return t.mirror.rest;
+   491→      case "ready":
+   492→        return t.mirror.ready;
+   493→      case "next_set":
+   494→        return t.mirror.setComplete(0).split(".")[0];
+   495→      case "completed":
+   496→        return t.mirror.completed;
+   497→      default:
+   498→        return "—";
+   499→    }
+   500→  }
+   501→
+   502→  // ----- No-session guard -----
+   503→  if (!mirror.config || !step) {
+   504→    return (
+   505→      <div className="grid min-h-screen place-items-center bg-[#05060a] px-6 text-center">
+   506→        <GlassCard className="max-w-md p-8">
+   507→          <p className="text-xs uppercase tracking-[0.18em] text-emerald-400">
+   508→            {t.summary.noSessions}
+   509→          </p>
+   510→          <h2 className="mt-2 text-xl font-semibold">{t.training.chooseSession}</h2>
+   511→          <p className="mt-2 text-sm text-muted-foreground">
+   512→            {t.training.chooseSessionDesc}
+   513→          </p>
+   514→          <Button className="mt-6" onClick={() => go("training_select")}>
+   515→            {t.nav.train}
+   516→          </Button>
+   517→        </GlassCard>
+   518→      </div>
+   519→    );
+   520→  }
+   521→
+   522→  const rule = getExercise(step.ex.exerciseId);
+   523→  const isTimed = !!step.ex.isTimed;
+   524→  const showLiveBadge = mirror.status === "tracking" && !mirror.paused;
+   525→  const showScan = showLiveBadge;
+   526→  const isReady = mirror.status === "ready";
+   527→
+   528→  return (
+   529→    <div className="relative flex min-h-screen flex-col bg-[#05060a] text-foreground lg:h-screen lg:overflow-hidden">
+   530→      {/* Background layers */}
+   531→      <div
+   532→        className="pointer-events-none absolute inset-0"
+   533→        style={{
+   534→          background:
+   535→            "radial-gradient(80% 50% at 50% 0%, rgba(52,211,153,0.13), transparent 60%), radial-gradient(60% 40% at 50% 100%, rgba(34,211,238,0.06), transparent 55%)",
+   536→        }}
+   537→      />
+   538→      <div className="pointer-events-none absolute inset-0 grid-bg opacity-30" />
+   539→      <div
+   540→        className="pointer-events-none absolute inset-0"
+   541→        style={{ boxShadow: "inset 0 0 220px 50px rgba(0,0,0,0.75)" }}
+   542→      />
+   543→
+   544→      {/* ---------- Top bar ---------- */}
+   545→      <header className="relative z-20 flex items-center justify-between gap-3 border-b border-white/5 bg-black/40 px-3 py-2.5 backdrop-blur-xl sm:px-4">
+   546→        <div className="flex items-center gap-2.5">
+   547→          <span className="grid h-9 w-9 place-items-center rounded-xl bg-gradient-to-br from-emerald-400/20 to-cyan-400/10 ring-1 ring-emerald-400/30">
+   548→            <Activity className="h-5 w-5 text-emerald-300" />
+   549→          </span>
+   550→          <div className="hidden leading-tight sm:block">
+   551→            <p className="text-sm font-semibold">{t.brand} {t.brandSub}</p>
+   552→            <p className="text-[10px] uppercase tracking-[0.18em] text-muted-foreground">
+   553→              {t.cameraActive.split(" · ")[1]}
+   554→            </p>
+   555→          </div>
+   556→          <div className="ml-2 hidden items-center gap-1.5 rounded-full border border-cyan-400/20 bg-cyan-500/10 px-2.5 py-1 md:flex">
+   557→            <StatusDot tone="cyan" pulse />
+   558→            <Camera className="h-3 w-3 text-cyan-300" />
+   559→            <span className="text-[11px] font-medium text-cyan-300">
+   560→              {t.cameraActive.split(" · ")[0]}
+   561→            </span>
+   562→          </div>
+   563→          <Pill tone="emerald" className="hidden lg:inline-flex">
+   564→            <ScanLine className="h-3 w-3" /> {t.cameraActive.split(" · ")[1]}
+   565→          </Pill>
+   566→        </div>
+   567→
+   568→        <div className="flex min-w-0 flex-col items-center text-center">
+   569→          <p className="max-w-[40vw] truncate text-[10px] uppercase tracking-[0.18em] text-muted-foreground">
+   570→            {mirror.config.workoutName}
+   571→          </p>
+   572→          <p className="truncate text-sm font-semibold">
+   573→            {rule.name}
+   574→            <span className="text-muted-foreground">
+   575→              {" "}
+   576→              · {t.plan.sets} {mirror.currentSet} {t.of} {step.totalSets}
+   577→            </span>
+   578→          </p>
+   579→        </div>
+   580→
+   581→        <Button
+   582→          variant="ghost"
+   583→          size="icon"
+   584→          onClick={endMirror}
+   585→          className="text-muted-foreground hover:text-rose-300"
+   586→          aria-label={t.mirror.endSession}
+   587→        >
+   588→          <X className="h-5 w-5" />
+   589→        </Button>
+   590→      </header>
+   591→
+   592→      {/* ---------- Main 3-column grid ---------- */}
+   593→      <main className="relative z-10 flex-1 overflow-y-auto p-3 sm:p-4 lg:min-h-0 lg:overflow-hidden">
+   594→        <div className="grid h-full grid-cols-1 gap-3 lg:grid-cols-[280px_1fr_320px]">
+   595→          {/* ===== Left column — metrics ===== */}
+   596→          <aside className="order-2 flex min-h-0 flex-col gap-2.5 lg:order-1 lg:overflow-y-auto fancy-scroll pr-0.5">
+   597→            <GlassCard className="p-3.5">
+   598→              <div className="flex items-center justify-between">
+   599→                <p className="text-[10px] uppercase tracking-wider text-muted-foreground">
+   600→                  {t.summary.duration}
+   601→                </p>
+   602→                <Timer className="h-4 w-4 text-emerald-300/80" />
+   603→              </div>
+   604→              <p className="mt-1 text-3xl font-bold tabular-nums text-emerald-300 neon-text">
+   605→                {fmtClock(mirror.elapsedSec)}
+   606→              </p>
+   607→            </GlassCard>
+   608→
+   609→            <GlassCard className="p-3.5">
+   610→              <div className="flex items-center justify-between">
+   611→                <p className="text-[10px] uppercase tracking-wider text-muted-foreground">
+   612→                  {t.plan.sets}
+   613→                </p>
+   614→                <Repeat className="h-4 w-4 text-cyan-300/80" />
+   615→              </div>
+   616→              <p className="mt-1 text-2xl font-semibold tabular-nums">
+   617→                {mirror.currentSet}
+   618→                <span className="text-muted-foreground">
+   619→                  {" "}
+   620→                  {t.of} {mirror.totalSets}
+   621→                </span>
+   622→              </p>
+   623→            </GlassCard>
+   624→
+   625→            <GlassCard className="p-3.5">
+   626→              <div className="flex items-center justify-between">
+   627→                <p className="text-[10px] uppercase tracking-wider text-muted-foreground">
+   628→                  {isTimed ? t.secHold : t.training.repsLabel}
+   629→                </p>
+   630→                <Target className="h-4 w-4 text-emerald-300/80" />
+   631→              </div>
+   632→              <p className="mt-1 flex items-baseline gap-1">
+   633→                <AnimatePresence mode="popLayout">
+   634→                  <motion.span
+   635→                    key={mirror.repCount}
+   636→                    initial={{ scale: 0.6, opacity: 0 }}
+   637→                    animate={{ scale: 1, opacity: 1 }}
+   638→                    exit={{ scale: 0.6, opacity: 0 }}
+   639→                    transition={{ duration: 0.22 }}
+   640→                    className="inline-block text-3xl font-bold tabular-nums text-emerald-300"
+   641→                  >
+   642→                    {isTimed
+   643→                      ? `${mirror.elapsedSec % step.ex.reps}`
+   644→                      : mirror.repCount}
+   645→                  </motion.span>
+   646→                </AnimatePresence>
+   647→                <span className="text-sm text-muted-foreground">
+   648→                  {t.of} {step.ex.reps}
+   649→                  {isTimed ? "s" : ""}
+   650→                </span>
+   651→              </p>
+   652→            </GlassCard>
+   653→
+   654→            <div className="grid grid-cols-2 gap-2">
+   655→              <GlassCard className="p-3">
+   656→                <p className="text-[10px] uppercase tracking-wider text-muted-foreground">
+   657→                  {t.summary.valid}
+   658→                </p>
+   659→                <p className="mt-1 text-xl font-semibold tabular-nums text-emerald-300">
+   660→                  {mirror.validReps}
+   661→                </p>
+   662→              </GlassCard>
+   663→              <GlassCard className="p-3">
+   664→                <p className="text-[10px] uppercase tracking-wider text-muted-foreground">
+   665→                  {t.summary.incomplete}
+   666→                </p>
+   667→                <p className="mt-1 text-xl font-semibold tabular-nums text-rose-300">
+   668→                  {mirror.incompleteReps}
+   669→                </p>
+   670→              </GlassCard>
+   671→            </div>
+   672→
+   673→            <GlassCard className="p-3.5">
+   674→              <div className="flex items-center justify-between">
+   675→                <p className="text-[10px] uppercase tracking-wider text-muted-foreground">
+   676→                  {t.dashboard.cal}
+   677→                </p>
+   678→                <Flame className="h-4 w-4 text-amber-300/80" />
+   679→              </div>
+   680→              <p className="mt-1 text-2xl font-semibold tabular-nums text-amber-300">
+   681→                {Math.round(mirror.calories)}
+   682→                <span className="ml-1 text-xs text-muted-foreground">kcal</span>
+   683→              </p>
+   684→            </GlassCard>
+   685→
+   686→            <GlassCard className="p-3.5">
+   687→              <div className="flex items-center justify-between">
+   688→                <p className="text-[10px] uppercase tracking-wider text-muted-foreground">
+   689→                  {t.plan.sets}
+   690→                </p>
+   691→                <span className="text-[11px] tabular-nums text-muted-foreground">
+   692→                  {Math.round(mirror.setProgress * 100)}%
+   693→                </span>
+   694→              </div>
+   695→              <div className="mt-2 flex justify-center">
+   696→                <div className="relative h-28 w-2.5 overflow-hidden rounded-full bg-white/5">
+   697→                  <motion.div
+   698→                    className="absolute bottom-0 left-0 right-0 rounded-full bg-gradient-to-t from-emerald-500/70 to-emerald-300"
+   699→                    initial={false}
+   700→                    animate={{
+   701→                      height: `${Math.min(100, Math.max(0, mirror.setProgress * 100))}%`,
+   702→                    }}
+   703→                    transition={{ duration: 0.4, ease: "easeOut" }}
+   704→                  />
+   705→                </div>
+   706→              </div>
+   707→            </GlassCard>
+   708→          </aside>
+   709→
+   710→          {/* ===== Center column — the "mirror" ===== */}
+   711→          <section className="order-1 flex min-h-0 items-center justify-center lg:order-2">
+   712→            <div className="relative aspect-[3/4] w-full max-w-[440px] overflow-hidden rounded-3xl glass-strong lg:max-h-[78vh]">
+   713→              <div className="absolute inset-0 bg-gradient-to-b from-[#0a0c12] to-[#05060a]" />
+   714→              <div className="absolute inset-0 grid-bg opacity-30" />
+   715→
+   716→              {/* Pose skeleton */}
+   717→              <div className="absolute inset-0 grid place-items-center p-6">
+   718→                <AnimatedSkeleton
+   719→                  exerciseId={step.ex.exerciseId}
+   720→                  status={mirror.status}
+   721→                  paused={mirror.paused}
+   722→                  formScore={mirror.formScore}
+   723→                  ready={isReady}
+   724→                />
+   725→              </div>
+   726→
+   727→              {/* Scan line */}
+   728→              {showScan && (
+   729→                <div className="pointer-events-none absolute inset-0 overflow-hidden rounded-3xl">
+   730→                  <div className="animate-scan absolute inset-x-0 h-8 bg-gradient-to-b from-transparent via-emerald-400/25 to-transparent" />
+   731→                </div>
+   732→              )}
+   733→
+   734→              {/* Top-left LIVE badge */}
+   735→              {showLiveBadge && (
+   736→                <div className="absolute left-3 top-3 flex items-center gap-1.5 rounded-full bg-black/50 px-2.5 py-1 backdrop-blur">
+   737→                  <StatusDot tone="rose" pulse />
+   738→                  <span className="text-[10px] font-bold uppercase tracking-wider text-rose-300">
+   739→                    {t.live}
+   740→                  </span>
+   741→                </div>
+   742→              )}
+   743→
+   744→              {/* Top-right tracked joints */}
+   745→              <div className="absolute right-3 top-3 flex max-w-[55%] flex-wrap justify-end gap-1">
+   746→                {rule.trackedJoints.map((j) => (
+   747→                  <span
+   748→                    key={j}
+   749→                    className="rounded-full border border-cyan-400/20 bg-cyan-500/10 px-1.5 py-0.5 text-[9px] font-medium text-cyan-300"
+   750→                  >
+   751→                    {j}
+   752→                  </span>
+   753→                ))}
+   754→              </div>
+   755→
+   756→              {/* Bottom exercise label */}
+   757→              <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/70 to-transparent px-4 pb-3 pt-10">
+   758→                <p className="text-sm font-semibold text-foreground">
+   759→                  {rule.name}
+   760→                </p>
+   761→                <p className="text-[11px] text-muted-foreground">
+   762→                  {t.training.trackedJoints(rule.trackedJoints.length)} ·{" "}
+   763→                  {rule.targetMuscles.slice(0, 2).join(", ")}
+   764→                </p>
+   765→              </div>
+   766→
+   767→              {/* Ready overlay */}
+   768→              <AnimatePresence>
+   769→                {isReady && (
+   770→                  <motion.div
+   771→                    initial={{ opacity: 0 }}
+   772→                    animate={{ opacity: 1 }}
+   773→                    exit={{ opacity: 0 }}
+   774→                    className="absolute inset-0 grid place-items-center bg-black/60 backdrop-blur-sm"
+   775→                  >
+   776→                    <div className="text-center">
+   777→                      <button
+   778→                        onClick={startMirrorEngine}
+   779→                        className="mx-auto grid h-20 w-20 place-items-center rounded-full bg-emerald-500/20 ring-1 ring-emerald-400/50 transition hover:bg-emerald-500/30"
+   780→                        aria-label={t.mirror.pressStart}
+   781→                      >
+   782→                        <Play
+   783→                          className="h-9 w-9 text-emerald-300"
+   784→                          fill="currentColor"
+   785→                        />
+   786→                      </button>
+   787→                      <p className="mt-4 text-sm font-semibold">
+   788→                        {t.mirror.pressStart}
+   789→                      </p>
+   790→                      <p className="mt-1 text-xs text-muted-foreground">
+   791→                        {t.landing.mvpNote}
+   792→                      </p>
+   793→                    </div>
+   794→                  </motion.div>
+   795→                )}
+   796→              </AnimatePresence>
+   797→
+   798→              {/* Rest / pause overlay */}
+   799→              <AnimatePresence>
+   800→                {mirror.status === "rest" && (
+   801→                  <motion.div
+   802→                    initial={{ opacity: 0 }}
+   803→                    animate={{ opacity: 1 }}
+   804→                    exit={{ opacity: 0 }}
+   805→                    className="absolute inset-0 grid place-items-center bg-black/70 backdrop-blur-sm"
+   806→                  >
+   807→                    {mirror.paused ? (
+   808→                      <div className="text-center">
+   809→                        <Pause className="mx-auto h-10 w-10 text-amber-300" />
+   810→                        <p className="mt-3 text-lg font-semibold">{t.mirror.pause}</p>
+   811→                        <p className="mt-1 text-xs text-muted-foreground">
+   812→                          {t.mirror.restLeft(0).split(". ").slice(1).join(". ")}
+   813→                        </p>
+   814→                        <Button
+   815→                          className="mt-4 bg-emerald-500 text-emerald-950 hover:bg-emerald-400"
+   816→                          onClick={resumeMirror}
+   817→                        >
+   818→                          <Play className="h-4 w-4" /> {t.mirror.resume}
+   819→                        </Button>
+   820→                      </div>
+   821→                    ) : (
+   822→                      <div className="text-center">
+   823→                        <p className="text-[10px] uppercase tracking-[0.2em] text-cyan-300">
+   824→                          {t.mirror.rest}
+   825→                        </p>
+   826→                        <p className="mt-1 text-5xl font-bold tabular-nums text-emerald-300 neon-text">
+   827→                          {mirror.restRemaining}s
+   828→                        </p>
+   829→                        <p className="mt-2 text-xs text-muted-foreground">
+   830→                          {t.mirror.restLeft(mirror.restRemaining)}
+   831→                        </p>
+   832→                        <Button
+   833→                          variant="outline"
+   834→                          className="mt-4"
+   835→                          onClick={nextSet}
+   836→                        >
+   837→                          <SkipForward className="h-4 w-4" /> {t.mirror.skip}
+   838→                        </Button>
+   839→                      </div>
+   840→                    )}
+   841→                  </motion.div>
+   842→                )}
+   843→              </AnimatePresence>
+   844→
+   845→              {/* Completed overlay (defensive — finishMirror usually navigates away) */}
+   846→              <AnimatePresence>
+   847→                {mirror.status === "completed" && (
+   848→                  <motion.div
+   849→                    initial={{ opacity: 0 }}
+   850→                    animate={{ opacity: 1 }}
+   851→                    exit={{ opacity: 0 }}
+   852→                    className="absolute inset-0 grid place-items-center bg-black/70 backdrop-blur-sm"
+   853→                  >
+   854→                    <div className="text-center">
+   855→                      <CheckCircle2 className="mx-auto h-12 w-12 text-emerald-300" />
+   856→                      <p className="mt-3 text-lg font-semibold">
+   857→                        {t.mirror.sessionComplete}
+   858→                      </p>
+   859→                      <Button className="mt-4" onClick={finishMirror}>
+   860→                        {t.summary.viewDetailedReport}
+   861→                      </Button>
+   862→                    </div>
+   863→                  </motion.div>
+   864→                )}
+   865→              </AnimatePresence>
+   866→            </div>
+   867→          </section>
+   868→
+   869→          {/* ===== Right column — form score + feedback ===== */}
+   870→          <aside className="order-3 flex min-h-0 flex-col gap-2.5 lg:overflow-y-auto fancy-scroll pr-0.5">
+   871→            <GlassCard className="flex flex-col items-center p-4">
+   872→              <FormScoreRing score={mirror.formScore} label={t.summary.avgFormScore} />
+   873→              <div className="mt-2 flex items-center gap-2">
+   874→                <Pill tone={tempoTone(mirror.tempo)}>
+   875→                  <Zap className="h-3 w-3" /> {(t.reports as Record<string, string>)[mirror.tempo] ?? mirror.tempo}
+   876→                </Pill>
+   877→              </div>
+   878→            </GlassCard>
+   879→
+   880→            <GlassCard className="p-4">
+   881→              <p className="mb-2 flex items-center gap-1.5 text-[10px] uppercase tracking-wider text-muted-foreground">
+   882→                <Activity className="h-3 w-3 text-emerald-300/80" /> {t.live}
+   883→              </p>
+   884→              <AnimatePresence mode="wait">
+   885→                <motion.div
+   886→                  key={mirror.feedback}
+   887→                  initial={{ opacity: 0, y: 6 }}
+   888→                  animate={{ opacity: 1, y: 0 }}
+   889→                  exit={{ opacity: 0, y: -6 }}
+   890→                  transition={{ duration: 0.22 }}
+   891→                  className="flex items-start gap-2"
+   892→                >
+   893→                  {isPositiveFeedback(mirror.feedback) ? (
+   894→                    <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-emerald-400" />
+   895→                  ) : (
+   896→                    <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-amber-300" />
+   897→                  )}
+   898→                  <p className="text-base font-medium leading-snug">
+   899→                    {mirror.feedback}
+   900→                  </p>
+   901→                </motion.div>
+   902→              </AnimatePresence>
+   903→            </GlassCard>
+   904→
+   905→            <GlassCard className="p-3">
+   906→              <p className="mb-2 text-[10px] uppercase tracking-wider text-muted-foreground">
+   907→                {t.dashboard.reps}
+   908→              </p>
+   909→              <div className="max-h-44 space-y-1 overflow-y-auto fancy-scroll pr-1">
+   910→                {mirror.recentReps.length === 0 ? (
+   911→                  <p className="py-4 text-center text-xs text-muted-foreground">
+   912→                    {t.summary.noSessions}
+   913→                  </p>
+   914→                ) : (
+   915→                  mirror.recentReps.map((rep, i) => {
+   916→                    const repNo = Math.max(1, mirror.repCount - i);
+   917→                    return (
+   918→                      <RepLogRow
+   919→                        key={repNo}
+   920→                        rep={rep}
+   921→                        repNo={repNo}
+   922→                      />
+   923→                    );
+   924→                  })
+   925→                )}
+   926→              </div>
+   927→            </GlassCard>
+   928→
+   929→            <GlassCard className="p-3">
+   930→              <p className="mb-2 text-[10px] uppercase tracking-wider text-muted-foreground">
+   931→                {t.mirror.trackingLabel}
+   932→              </p>
+   933→              <div className="mb-2 flex flex-wrap gap-1">
+   934→                {rule.trackedJoints.map((j) => (
+   935→                  <span
+   936→                    key={j}
+   937→                    className="rounded-full border border-cyan-400/20 bg-cyan-500/10 px-1.5 py-0.5 text-[9px] font-medium text-cyan-300"
+   938→                  >
+   939→                    {j}
+   940→                  </span>
+   941→                ))}
+   942→              </div>
+   943→              <ul className="space-y-1">
+   944→                {rule.commonMistakes.slice(0, 3).map((m) => (
+   945→                  <li
+   946→                    key={m}
+   947→                    className="flex items-start gap-1.5 text-[11px] text-muted-foreground"
+   948→                  >
+   949→                    <span className="mt-1.5 h-1 w-1 shrink-0 rounded-full bg-amber-300" />
+   950→                    {m}
+   951→                  </li>
+   952→                ))}
+   953→              </ul>
+   954→            </GlassCard>
+   955→          </aside>
+   956→        </div>
+   957→      </main>
+   958→
+   959→      {/* ---------- Bottom controls ---------- */}
+   960→      <footer className="relative z-20 border-t border-white/5 bg-black/50 backdrop-blur-xl">
+   961→        <div className="mx-auto flex max-w-[1600px] flex-wrap items-center gap-2 px-3 py-2.5 sm:px-4">
+   962→          <div className="flex items-center gap-2 rounded-full border border-white/10 bg-white/5 px-3 py-1.5">
+   963→            <StatusDot
+   964→              tone={statusTone(mirror.status, mirror.paused)}
+   965→              pulse={mirror.status === "tracking" && !mirror.paused}
+   966→            />
+   967→            <span className="text-xs font-medium">
+   968→              {mirrorStatusLabel(mirror.status, mirror.paused)}
+   969→            </span>
+   970→          </div>
+   971→
+   972→          <div className="flex flex-1 flex-wrap items-center justify-center gap-2">
+   973→            {mirror.status === "ready" && (
+   974→              <Button
+   975→                size="lg"
+   976→                onClick={startMirrorEngine}
+   977→                className="bg-emerald-500 text-emerald-950 hover:bg-emerald-400"
+   978→              >
+   979→                <Play className="h-4 w-4" /> {t.mirror.start}
+   980→              </Button>
+   981→            )}
+   982→
+   983→            {(mirror.status === "tracking" || mirror.status === "rest") &&
+   984→              (mirror.paused ? (
+   985→                <Button
+   986→                  size="lg"
+   987→                  onClick={resumeMirror}
+   988→                  className="bg-emerald-500 text-emerald-950 hover:bg-emerald-400"
+   989→                >
+   990→                  <Play className="h-4 w-4" /> {t.mirror.resume}
+   991→                </Button>
+   992→              ) : (
+   993→                <Button
+   994→                  size="lg"
+   995→                  onClick={pauseMirror}
+   996→                  className="bg-amber-500 text-amber-950 hover:bg-amber-400"
+   997→                >
+   998→                  <Pause className="h-4 w-4" /> {t.mirror.pause}
+   999→                </Button>
+  1000→              ))}
+  1001→
+  1002→            <Button
+  1003→              size="lg"
+  1004→              variant="outline"
+  1005→              onClick={nextSet}
+  1006→              disabled={mirror.status === "ready"}
+  1007→            >
+  1008→              <SkipForward className="h-4 w-4" /> {t.mirror.skip}
+  1009→            </Button>
+  1010→
+  1011→            <Button
+  1012→              size="lg"
+  1013→              variant="outline"
+  1014→              onClick={handleFinish}
+  1015→              disabled={mirror.status === "ready"}
+  1016→              className={cn(
+  1017→                "border-rose-400/30 text-rose-300 hover:bg-rose-500/10 hover:text-rose-200",
+  1018→                confirmFinish && "border-rose-400 bg-rose-500/15"
+  1019→              )}
+  1020→            >
+  1021→              {confirmFinish ? (
+  1022→                <>
+  1023→                  <AlertCircle className="h-4 w-4" /> {t.mirror.finish}
+  1024→                </>
+  1025→              ) : (
+  1026→                <>
+  1027→                  <Square className="h-4 w-4" /> {t.mirror.finish}
+  1028→                </>
+  1029→              )}
+  1030→            </Button>
+  1031→
+  1032→            <Button
+  1033→              size="lg"
+  1034→              variant="ghost"
+  1035→              onClick={endMirror}
+  1036→              className="text-muted-foreground hover:text-rose-300"
+  1037→            >
+  1038→              <X className="h-4 w-4" /> {t.mirror.endSession}
+  1039→            </Button>
+  1040→          </div>
+  1041→        </div>
+  1042→        <p className="px-4 pb-2 text-center text-[10px] text-muted-foreground/70">
+  1043→          {t.appFooter.cameraNote}
+  1044→        </p>
+  1045→      </footer>
+  1046→    </div>
+  1047→  );
+  1048→}

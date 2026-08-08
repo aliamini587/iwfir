@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Rostam helmet favicon">
+  <defs>
+    <linearGradient id="hornL" x1="0" x2="1" y1="0" y2="1">
+      <stop offset="0%" stop-color="#c7ff4f"/>
+      <stop offset="100%" stop-color="#39a84a"/>
+    </linearGradient>
+    <linearGradient id="helmet" x1="0" x2="1" y1="0" y2="1">
+      <stop offset="0%" stop-color="#9df23d"/>
+      <stop offset="50%" stop-color="#4fb64d"/>
+      <stop offset="100%" stop-color="#0f7b44"/>
+    </linearGradient>
+    <linearGradient id="face" x1="0" x2="1" y1="0" y2="1">
+      <stop offset="0%" stop-color="#dce1e5"/>
+      <stop offset="100%" stop-color="#70767d"/>
+    </linearGradient>
+    <linearGradient id="beard" x1="0" x2="0" y1="0" y2="1">
+      <stop offset="0%" stop-color="#51565d"/>
+      <stop offset="100%" stop-color="#2a3036"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="64" height="64" rx="14" fill="#ffffff"/>
+
+  <path d="M14 13c-3 2-4 6-2 9 2 3 4 6 4 10l8-8c-3-3-5-7-4-11 0-1 0-2 1-4-2 1-5 2-7 4Z" fill="url(#hornL)"/>
+  <path d="M50 13c3 2 4 6 2 9-2 3-4 6-4 10l-8-8c3-3 5-7 4-11 0-1 0-2-1-4 2 1 5 2 7 4Z" fill="url(#hornL)"/>
+
+  <path d="M18 23 32 12l14 11-2 22-12 12-12-12-2-22Z" fill="url(#helmet)"/>
+  <path d="M32 12v45l12-12 2-22-14-11Z" fill="#19854b" opacity=".28"/>
+  <path d="M29.5 12h5L36 38h-8l1.5-26Z" fill="#b7ff41"/>
+
+  <path d="M24 28c3-2 6-3 8-3s5 1 8 3l-2 11-6 5-6-5-2-11Z" fill="url(#face)"/>
+  <path d="M23 30h9l-2 3h-7l-1-3Zm18 0h-9l2 3h7l1-3Z" fill="#3a4148"/>
+  <path d="M27 37c2 1 3 2 5 2s3-1 5-2l-1 3c-1 1-2 2-4 2s-3-1-4-2l-1-3Z" fill="#4a5158"/>
+
+  <path d="M24 41c3 2 5 3 8 3s5-1 8-3l-1 6-7 10-7-10-1-6Z" fill="url(#beard)"/>
+  <path d="M15 27l7 8-2 12-6-5 1-15Z" fill="#0a7a43"/>
+  <path d="M49 27l-7 8 2 12 6-5-1-15Z" fill="#0a7a43"/>
+</svg>

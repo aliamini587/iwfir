@@ -1,0 +1,1156 @@
+     1→"use client";
+     2→
+     3→import { useApp } from "./store";
+     4→
+     5→// ============================================================================
+     6→// Farsi (fa) is default. English (en) is the secondary language.
+     7→// Farsi is RTL; English is LTR.
+     8→// ============================================================================
+     9→
+    10→export type Lang = "fa" | "en";
+    11→
+    12→// ---------- Translations ---------------------------------------------------
+    13→
+    14→const en = {
+    15→  // ---- Brand ----
+    16→  brand: "Reflecta",
+    17→  brandSub: "AI Mirror",
+    18→  brandFull: "Reflecta — AI-Powered Smart Fitness Mirror",
+    19→
+    20→  // ---- Common ----
+    21→  startDemo: "Start Demo",
+    22→  back: "Back",
+    23→  backToHome: "Back to home",
+    24→  viewDashboard: "View Dashboard",
+    25→  viewFullRoadmap: "View full roadmap",
+    26→  viewDetailedReports: "View detailed reports",
+    27→  resetDemoData: "Reset demo data",
+    28→  live: "Live",
+    29→  planned: "Planned",
+    30→  today: "Today",
+    31→  youAreHere: "You are here",
+    32→  notMedicalDevice: "Not a medical device",
+    33→  cameraActive: "Camera Active · Pose Tracking Simulation",
+    34→  aiTrackingReady: "AI tracking ready",
+    35→  simulationReady: "Simulation Ready",
+    36→  logOut: "Log out",
+    37→
+    38→  // ---- Nav ----
+    39→  nav: {
+    40→    dashboard: "Dashboard",
+    41→    plan: "Plan",
+    42→    train: "Train",
+    43→    reports: "Reports",
+    44→    trainer: "Trainer",
+    45→    roadmap: "Roadmap",
+    46→  },
+    47→
+    48→  // ---- Landing ----
+    49→  landing: {
+    50→    trainerLogin: "Trainer Login",
+    51→    aiBadge: "AI-Powered Smart Fitness Mirror",
+    52→    heroTitle1: "Train in front of the mirror.",
+    53→    heroTitleHighlight: "Get coached by AI.",
+    54→    heroDesc:
+    55→      "Real-time movement feedback, rep counting, form scoring, and personalized workout planning — powered by computer vision.",
+    56→    mvpNote: "MVP demo · AI feedback is simulated for this prototype.",
+    57→    capabilities: "Capabilities",
+    58→    featuresTitle: "Everything a smart training zone needs",
+    59→    featuresDesc:
+    60→      "From live movement cues to long-term progress — Reflecta combines coaching, planning, and analytics in one device.",
+    61→    feat1Title: "Real-time form feedback",
+    62→    feat1Desc: "Live cues on depth, tempo, and posture as you move.",
+    63→    feat2Title: "Rep & set counting",
+    64→    feat2Desc: "Automatic rep detection with valid vs. incomplete classification.",
+    65→    feat3Title: "Smart workout planning",
+    66→    feat3Desc: "Weekly plans tailored to your goal, level, and equipment.",
+    67→    feat4Title: "Progress dashboard",
+    68→    feat4Desc: "Form score trends, volume, and consistency at a glance.",
+    69→    feat5Title: "Future wearable integration",
+    70→    feat5Desc:
+    71→      "Planned: WHOOP, Apple Health, Google Fit for adaptive intensity.",
+    72→    feat6Title: "Future gym machine integration",
+    73→    feat6Desc:
+    74→      "Planned: benches, racks, and machines with multi-angle tracking.",
+    75→    concept: "The Concept",
+    76→    howTitle:
+    77→      "A mirror that sees your movement — and coaches you",
+    78→    howDesc:
+    79→      "A single device replaces the camera, the screen, and the coach's clipboard.",
+    80→    step1Title: "Stand in front of the mirror",
+    81→    step1Desc:
+    82→      "Camera and display are built in — no wearables or sensors required.",
+    83→    step2Title: "The AI analyzes movement",
+    84→    step2Desc:
+    85→      "Pose landmarks, joint angles, and tempo are tracked in real time.",
+    86→    step3Title: "Your dashboard tracks progress",
+    87→    step3Desc:
+    88→      "Reps, form score, and trends are logged automatically over time.",
+    89→    step4Title: "Coaches & gyms get the data",
+    90→    step4Desc:
+    91→      "Better service and smarter programming from a unified trainer panel.",
+    92→    roadmap: "Roadmap",
+    93→    roadmapTitle: "From simulated MVP to a full movement platform",
+    94→    roadmapDesc:
+    95→      "A staged path from today's interactive prototype to a production movement platform.",
+    96→    phase1Tag: "Phase 1",
+    97→    phase1Title: "Stakeholder MVP",
+    98→    phase1Desc:
+    99→      "Smart mirror UI, dashboard, simulated AI feedback, workout planning, and trainer panel.",
+   100→    phase2Tag: "Phase 2",
+   101→    phase2Title: "Real Computer Vision",
+   102→    phase2Desc:
+   103→      "MediaPipe, MoveNet, or YOLO-Pose with real pose landmarks, joint angles, and rep counting.",
+   104→    phase3Tag: "Phase 3",
+   105→    phase3Title: "Expanded Strength Training",
+   106→    phase3Desc:
+   107→      "Dumbbell and bench exercises, squat and leg machines, plus multi-angle camera tracking.",
+   108→    phase4Tag: "Phase 4",
+   109→    phase4Title: "Wearable Integration",
+   110→    phase4Desc:
+   111→      "WHOOP, Apple Health, Google Fit, and Fitbit — heart rate, sleep, recovery, adaptive intensity.",
+   112→    phase5Tag: "Phase 5",
+   113→    phase5Title: "More Sports",
+   114→    phase5Desc:
+   115→      "Pilates, yoga, dance, stretching, rehab, balance, and guided cardio classes.",
+   116→    safety1: "Camera data is used for movement analysis.",
+   117→    safety2: "AI feedback is simulated in this MVP.",
+   118→    safety3:
+   119→      "Future versions process pose landmarks, not full video.",
+   120→    safety4:
+   121→      "Not a medical device — does not replace a certified trainer or physiotherapist.",
+   122→    footerDesc:
+   123→      "Train in front of the mirror. Get coached by AI. A stakeholder MVP prototype with simulated computer-vision feedback.",
+   124→    footerCta: "Start Demo",
+   125→    copyright: (y: number) =>
+   126→      `© ${y} Reflecta · Not a medical device.`,
+   127→  },
+   128→
+   129→  // ---- Login ----
+   130→  login: {
+   131→    title: "Reflecta",
+   132→    subtitle: "Choose your demo profile",
+   133→    desc: "No account needed for this stakeholder demo. Pick a profile to explore the mirror, dashboard, and trainer panel.",
+   134→    continueAs: (name: string) => `Continue as ${name}`,
+   135→    createNew: "Create new profile",
+   136→    createNewDesc:
+   137→      "Start fresh onboarding to see the personalization flow.",
+   138→    privacy: "Demo data is stored locally in your browser. You can reset it anytime.",
+   139→  },
+   140→
+   141→  // ---- Onboarding ----
+   142→  onboarding: {
+   143→    title: "Set up your training profile",
+   144→    desc: "We'll personalize your plan, tracking, and feedback based on your goals, level, and available equipment.",
+   145→    editing: "Editing existing profile",
+   146→    basics: "Basics",
+   147→    basicsHint: "Tell us who you are so we can tailor your training.",
+   148→    fullName: "Full name",
+   149→    age: "Age",
+   150→    height: "Height (cm)",
+   151→    weight: "Weight (kg)",
+   152→    gender: "Gender",
+   153→    nameRequired: "Name is required.",
+   154→    ageRequired: "Valid age required.",
+   155→    goalLevel: "Goal & level",
+   156→    goalLevelHint: "Pick the primary outcome you're chasing right now.",
+   157→    fitnessLevel: "Fitness level",
+   158→    equipment: "Equipment",
+   159→    equipmentHint:
+   160→      "What you have access to. We'll only suggest compatible exercises.",
+   161→    schedule: "Schedule & notes",
+   162→    scheduleHint:
+   163→      "Set a realistic weekly cadence and flag anything we should know.",
+   164→    weeklyDays: "Preferred weekly training days",
+   165→    day: (n: number) => (n === 1 ? "day" : "days"),
+   166→    limitations: "Limitations / injury notes",
+   167→    limitationsPlaceholder:
+   168→      "e.g. Mild lower-back tightness — avoid heavy loaded squats.",
+   169→    limitationsHint:
+   170→      "Optional. Used to soft-filter exercise selection and feedback.",
+   171→    saveRegenerate: "Save & regenerate plan",
+   172→    createProfile: "Create profile & generate plan",
+   173→    privacyNote:
+   174→      "Your profile is stored locally on this device. No data leaves the browser in the MVP.",
+   175→    // Goals
+   176→    goalFatLoss: "Fat loss",
+   177→    goalFatLossDesc: "Burn fat, lean out, improve conditioning.",
+   178→    goalMuscleGain: "Muscle gain",
+   179→    goalMuscleGainDesc: "Build strength and lean muscle mass.",
+   180→    goalGeneral: "General fitness",
+   181→    goalGeneralDesc: "Move better, feel better, stay consistent.",
+   182→    goalRehab: "Rehabilitation",
+   183→    goalRehabDesc: "Rebuild movement quality after injury.",
+   184→    goalPosture: "Posture correction",
+   185→    goalPostureDesc: "Unwind desk posture and align the body.",
+   186→  },
+   187→
+   188→  // ---- Dashboard ----
+   189→  dashboard: {
+   190→    welcomeBack: (name: string) => `Welcome back, ${name}`,
+   191→    startWorkout: "Start workout",
+   192→    formScoreTrend: "Form score trend",
+   193→    repsBySession: "Reps by session",
+   194→    caloriesPerSession: "Calories per session",
+   195→    exerciseDistribution: "Exercise distribution",
+   196→    repQuality: "Rep quality",
+   197→    aiCoachSummary: "AI coach summary",
+   198→    recentSessions: "Recent sessions",
+   199→    viewAll: "View all",
+   200→    date: "Date",
+   201→    workout: "Workout",
+   202→    duration: "Duration",
+   203→    avgForm: "Avg form",
+   204→    reps: "Reps",
+   205→    cal: "Cal",
+   206→    mainIssue: "Main issue",
+   207→    noSessions: "No sessions yet",
+   208→    noSessionsDesc:
+   209→      "Complete a workout to see your form scores, trends, and AI insights here.",
+   210→
+   211→    // Section headings
+   212→    yourDashboard: "Your dashboard",
+   213→    dashboardDesc: "Form trends, training volume, and AI insights from your recent sessions.",
+   214→    aiInsights: "AI insights",
+   215→    whatMirrorNoticed: "What the mirror noticed",
+   216→    whatMirrorNoticedDesc: "Patterns and recommendations derived from your recent training data.",
+   217→
+   218→    // Stat tile labels
+   219→    thisWeek: "This week",
+   220→    workoutsUnit: "workouts",
+   221→    trainingTime: "Training time",
+   222→    totalReps: "Total reps",
+   223→    avgFormScore: "Avg form score",
+   224→    caloriesBurned: "Calories burned",
+   225→    bestMovement: "Best movement",
+   226→    needsAttention: "Needs attention",
+   227→    weeklyConsistency: "Weekly consistency",
+   228→    daysUnit: "days",
+   229→
+   230→    // Stat tile hints
+   231→    activeDays: (n: number) => `${n} active day${n === 1 ? "" : "s"}`,
+   232→    acrossSessions: (n: number) => `across ${n} session${n === 1 ? "" : "s"}`,
+   233→    allMovementsCombined: "all movements combined",
+   234→    acrossAllSessions: "across all sessions",
+   235→    cumulativeEstimate: "cumulative estimate",
+   236→    avgFormPct: (score: number) => `${score}% avg form`,
+   237→    mostCommonFocusArea: "most common focus area",
+   238→    activeDaysVsTarget: "active days vs weekly target",
+   239→
+   240→    // Chart descriptions
+   241→    formScoreTrendDesc: "Average form score per session.",
+   242→    repsBySessionDesc: "Total reps completed per session.",
+   243→    caloriesPerSessionDesc: "Estimated energy expenditure per session.",
+   244→    exerciseDistributionDesc: "Rep volume by movement across sessions.",
+   245→    repQualityDesc: "Valid vs incomplete reps per session.",
+   246→
+   247→    // Chart legend names
+   248→    formScoreLegend: "Form score",
+   249→    totalRepsLegend: "Total reps",
+   250→    caloriesLegend: "Calories",
+   251→
+   252→    // AI coach summary card
+   253→    aiCoachSummaryDesc: "Top priority for your next session.",
+   254→    aiCoachPriority: (issue: string) => `Prioritize ${issue.toLowerCase()} in your next workout. Slow down the eccentric phase and aim for full range of motion.`,
+   255→    aiCoachGood: "Keep stacking quality reps. Your form is trending in the right direction.",
+   256→    sessionsLogged: (n: number) => `${n} sessions logged`,
+   257→
+   258→    // Recent sessions
+   259→    recentSessionsDesc: (n: number) => `Your latest ${n} workout${n === 1 ? "" : "s"}, most recent first.`,
+   260→
+   261→    // Early return states
+   262→    selectProfileDesc: "Choose a Reflecta profile to see your personalized dashboard, form trends, and training volume.",
+   263→    viewFullReports: "View detailed reports",
+   264→
+   265→    // Build-insights strings
+   266→    formTrendingUp: "Form score trending up",
+   267→    formTrendingUpBody: (older: number, recent: number) => `Your average form score increased from ${older}% to ${recent}% across recent sessions.`,
+   268→    formDipped: "Form score dipped slightly",
+   269→    formDippedBody: (older: number, recent: number) => `Average form score moved from ${older}% to ${recent}%. Focus on tempo and full range of motion.`,
+   270→    formSteady: "Form score holding steady",
+   271→    formSteadyBody: (score: number) => `Average form score is stable at ${score}%. Keep the consistency to push past your plateau.`,
+   272→    buildBaseline: "Build a baseline",
+   273→    buildBaselineBody: "Complete a few more sessions to unlock form-score trend insights and personalized recommendations.",
+   274→    squatDepthImproving: "Squat depth is improving",
+   275→    squatDepthImprovingBody: (delta: number) => `Squat form score improved by ${delta}% compared to earlier sessions. Depth and tempo are clicking.`,
+   276→    watchSquatDepth: "Watch squat depth",
+   277→    watchSquatDepthBody: (delta: number) => `Squat form score dropped ${delta}% recently. Slow the eccentric and aim for parallel.`,
+   278→    lowerBodyTempoFast: "Lower-body tempo runs fast",
+   279→    lowerBodyTempoFastBody: (lower: number, press: number) => `Lower-body movements average ${lower}% form score versus ${press}% on pressing. Slow the descent on squats and lunges.`,
+   280→    pushupImproving: "Push-up alignment improving",
+   281→    pushupImprovingBody: (older: number, recent: number) => `Push-up form score rose from ${older}% to ${recent}%. Body line and depth are trending in the right direction.`,
+   282→    consistencyCompounds: "Consistency compounds",
+   283→    consistencyCompoundsBody: "Three sessions a week with focused form beats five rushed ones. Lock in your training days this week.",
+   284→  },
+   285→
+   286→  // ---- Workout Plan ----
+   287→  plan: {
+   288→    thisWeek: "This Week",
+   289→    weeklyPlan: (name: string) => `${name}'s Weekly Plan`,
+   290→    planDesc:
+   291→      "Rule-based plan matched to your goal, level, and equipment.",
+   292→    startTodaysWorkout: "Start Today's Workout",
+   293→    startFreeTraining: "Start Free Training",
+   294→    viewExerciseRules: "View Exercise Rules",
+   295→    upNextToday: "Up next today",
+   296→    workoutBreakdown: "Workout breakdown",
+   297→    workoutDesc:
+   298→      "Your simulated AI mirror will track reps, form score, and tempo across each set, with rest cues between exercises.",
+   299→    exercises: "exercises",
+   300→    min: "min",
+   301→    workoutsThisWeek: "Workouts this week",
+   302→    sessions: "sessions",
+   303→    totalSets: "Total sets",
+   304→    sets: "sets",
+   305→    totalReps: "Total reps",
+   306→    estWeeklyMin: "Est. weekly minutes",
+   307→    planDays: "Plan days",
+   308→    sessionsScheduled: (n: number) =>
+   309→      `${n} sessions scheduled`,
+   310→    noProfile: "No profile selected",
+   311→    noProfileDesc:
+   312→      "Pick or create a Reflecta profile to generate a weekly plan matched to your goal, level, and equipment.",
+   313→    selectProfile: "Select a profile",
+   314→  },
+   315→
+   316→  // ---- Training Selection ----
+   317→  training: {
+   318→    trainingMode: "Training Mode",
+   319→    chooseSession: "Choose your mirror session",
+   320→    chooseSessionDesc:
+   321→      "Pick today's workout, go free-training, or run a single-exercise analysis session. Every session uses the simulated AI engine.",
+   322→    todaysWorkout: "Today's Workout",
+   323→    freeTraining: "Free Training",
+   324→    freeTrainingDesc:
+   325→      "Quick simulated squat session to explore the mirror UI.",
+   326→    exercise: "exercise",
+   327→    repsLabel: "reps",
+   328→    startFreeTraining: "Start Free Training",
+   329→    startTodaysWorkout: "Start Today's Workout",
+   330→    singleExercise: "Single-exercise analysis",
+   331→    exercisesAvailable: (n: number) =>
+   332→      `${n} exercises available`,
+   333→    startAnalysis: (name: string) => `Start ${name} Analysis`,
+   334→    trackedJoints: (n: number) => `${n} tracked joints`,
+   335→    aiTrackingSim: "AI tracking: Simulation Ready",
+   336→  },
+   337→
+   338→  // ---- Smart Mirror ----
+   339→  mirror: {
+   340→    pressStart: "Press Start to begin pose tracking simulation.",
+   341→    ready: "Ready. Press Start to begin pose tracking simulation.",
+   342→    tracking: (name: string, set: number, total: number) =>
+   343→      `Tracking ${name} — set ${set} of ${total}.`,
+   344→    restComplete: "Rest complete. Next set.",
+   345→    restLeft: (s: number) => `Rest — ${s}s left. Catch your breath.`,
+   346→    setComplete: (s: number) => `Set complete. Rest ${s}s.`,
+   347→    nextExercise: (name: string, set: number, total: number) =>
+   348→      `Next: ${name} — set ${set} of ${total}.`,
+   349→    start: "Start",
+   350→    pause: "Pause",
+   351→    resume: "Resume",
+   352→    skip: "Skip",
+   353→    finish: "Finish",
+   354→    endSession: "End session",
+   355→    rest: "Rest",
+   356→    trackingLabel: "Tracking",
+   357→    completed: "Completed",
+   358→    sessionComplete: "Session Complete",
+   359→    backToDashboard: "Back to Dashboard",
+   360→  },
+   361→
+   362→  // ---- Session Summary ----
+   363→  summary: {
+   364→    sessionComplete: "Session complete",
+   365→    noSessions: "No sessions yet",
+   366→    noSessionsDesc:
+   367→      "Complete a workout to see your session summary, rep quality, and AI recommendations here.",
+   368→    startWorkout: "Start a workout",
+   369→    duration: "Duration",
+   370→    totalReps: "Total reps",
+   371→    validReps: "Valid reps",
+   372→    avgFormScore: "Avg form score",
+   373→    caloriesBurned: "Calories burned",
+   374→    bestMovement: "Best movement",
+   375→    needsAttention: "Needs attention",
+   376→    perExerciseBreakdown: "Per-exercise breakdown",
+   377→    breakdownDesc:
+   378→      "Rep counts and average form score per movement.",
+   379→    exercise: "Exercise",
+   380→    total: "Total",
+   381→    valid: "Valid",
+   382→    incomplete: "Incomplete",
+   383→    avgForm: "Avg form",
+   384→    repQuality: "Rep quality",
+   385→    repQualityDesc: "Valid vs incomplete reps this session.",
+   386→    totalRepsLabel: "Total reps",
+   387→    validLabel: (n: number) => `Valid · ${n}`,
+   388→    incompleteLabel: (n: number) => `Incomplete · ${n}`,
+   389→    aiRecommendation: "AI recommendation",
+   390→    bestMovementLabel: "Best movement",
+   391→    focusLabel: "Focus",
+   392→    viewDetailedReport: "View detailed report",
+   393→    repeatWorkout: "Repeat workout",
+   394→    goToDashboard: "Go to dashboard",
+   395→    validPctOfTotal: (p: number) => `${p}% of total reps`,
+   396→    best: "Best",
+   397→  },
+   398→
+   399→  // ---- Reports ----
+   400→  reports: {
+   401→    title: "Progress Reports",
+   402→    desc: "Track your form score trends, volume, and consistency over time.",
+   403→    formTrend: "Form score trend",
+   404→    volumeTrend: "Volume trend",
+   405→    caloriesTrend: "Calories trend",
+   406→    tempoTrend: "Tempo trend",
+   407→    avgForm: "Avg form score",
+   408→    totalReps: "Total reps",
+   409→    totalCalories: "Total calories",
+   410→    tempoDistribution: "Tempo distribution",
+   411→    noData: "No session data yet.",
+   412→    noDataDesc: "Complete a workout to populate your progress charts.",
+   413→    good: "Good",
+   414→    fast: "Fast",
+   415→    slow: "Slow",
+   416→  },
+   417→
+   418→  // ---- Admin ----
+   419→  admin: {
+   420→    title: "Monitor members & manage exercise rules",
+   421→    desc: "A B2B view for coaches and gyms to track member progress and configure the AI tracking rules.",
+   422→    totalUsers: "Total users",
+   423→    activeThisWeek: "Active this week",
+   424→    avgFormScore: "Avg form score",
+   425→    topMistake: "Top mistake",
+   426→    topExercise: "Top exercise",
+   427→    weeklyEngagement: "Weekly engagement",
+   428→    memberEngagement: "Member engagement",
+   429→    memberEngagementDesc: "Total sessions per member",
+   430→    avgFormByUser: "Average form score by user",
+   431→    avgFormByUserDesc: "Color reflects performance band",
+   432→    memberProgress: "Member progress",
+   433→    memberCount: (f: number, t: number) =>
+   434→      `${f} of ${t} members`,
+   435→    filterPlaceholder: "Filter by name or issue",
+   436→    user: "User",
+   437→    lastWorkout: "Last workout",
+   438→    sessions: "Sessions",
+   439→    mainIssue: "Main issue",
+   440→    status: "Status",
+   441→    improving: "Improving",
+   442→    stable: "Stable",
+   443→    declining: "Declining",
+   444→    exerciseRules: "Configure AI tracking rules",
+   445→    exerciseRulesDesc:
+   446→      "These rules drive the simulated AI engine. In Phase 2 they'll be consumed by the real CV pipeline.",
+   447→    exerciseRulesDb: "Exercise rules database",
+   448→    targetMuscles: "Target muscles",
+   449→    equip: "Equipment",
+   450→    difficulty: "Difficulty",
+   451→    estDuration: "Estimated duration",
+   452→    trackedJoints: "Tracked joints",
+   453→    repCountingRules: "Rep counting rules (placeholders)",
+   454→    commonMistakes: "Common mistakes",
+   455→    feedbackMsgs: "Feedback messages",
+   456→    saved: "Saved (demo)",
+   457→    saveChanges: "Save changes",
+   458→    instructions: "Instructions",
+   459→    demoOnly: "Demo data only. Member names are fictional.",
+   460→  },
+   461→
+   462→  // ---- Roadmap ----
+   463→  roadmap: {
+   464→    title: "From simulated MVP to a full movement platform",
+   465→    desc: "Where Reflecta is going after funding — real computer vision, wearables, gym machines, and new sports.",
+   466→    phase1: {
+   467→      tag: "Live in this demo",
+   468→      title: "Stakeholder MVP",
+   469→      desc: "The foundational Reflecta experience — a smart-mirror interface, AI-driven workout tracking, planning, and a trainer panel. All AI feedback is currently simulated, with a clean seam for a real computer-vision pipeline.",
+   470→      features: [
+   471→        "Smart mirror UI",
+   472→        "Companion dashboard",
+   473→        "Simulated AI feedback",
+   474→        "Workout planning",
+   475→        "Trainer / admin panel",
+   476→      ],
+   477→    },
+   478→    phase2: {
+   479→      tag: "Next",
+   480→      title: "Real Computer Vision",
+   481→      desc: "Replace the simulation with on-device pose estimation. Real landmarks, real joint angles, real rep counting — feeding the same rule database the MVP uses today.",
+   482→      features: [
+   483→        "MediaPipe / MoveNet / YOLO-Pose integration",
+   484→        "Real pose landmarks",
+   485→        "Joint angle calculation",
+   486→        "Real rep counting",
+   487→        "Real form scoring",
+   488→      ],
+   489→    },
+   490→    phase3: {
+   491→      tag: "Phase 3",
+   492→      title: "Expanded Strength Training",
+   493→      desc: "Extend the exercise library beyond bodyweight basics. Add free-weight and machine movements, plus multi-camera support so users can train from any angle without losing tracking fidelity.",
+   494→      features: [
+   495→        "Dumbbell exercises",
+   496→        "Bench exercises",
+   497→        "Squat & leg machines",
+   498→        "Gym machine integration",
+   499→        "Multi-angle camera support",
+   500→      ],
+   501→    },
+   502→    phase4: {
+   503→      tag: "Phase 4",
+   504→      title: "Wearable Integration",
+   505→      desc: "Connect Reflecta to the wearables members already own. Recovery, sleep, and heart-rate data feed back into the planning engine so every workout is calibrated to the body's actual state that day.",
+   506→      callout:
+   507→        "If wearable data shows poor sleep or low recovery, the system suggests a lighter workout.",
+   508→      features: [
+   509→        "WHOOP / Apple Health / Google Fit / Fitbit",
+   510→        "Heart rate",
+   511→        "Sleep & recovery",
+   512→        "Activity level",
+   513→        "Fatigue estimation",
+   514→        "Adaptive daily workout intensity",
+   515→      ],
+   516→    },
+   517→    phase5: {
+   518→      tag: "Phase 5",
+   519→      title: "More Sports",
+   520→      desc: "Expand beyond strength into movement disciplines that benefit most from real-time form feedback — mobility, rehabilitation, cardio and skill-based classes.",
+   521→      features: [
+   522→        "Pilates",
+   523→        "Yoga",
+   524→        "Dance",
+   525→        "Stretching",
+   526→        "Rehab",
+   527→        "Balance training",
+   528→        "Cardio classes",
+   529→      ],
+   530→    },
+   531→    ctaTitle: "Invest in the future of movement intelligence",
+   532→    ctaDesc: "Reflecta is raising to ship real computer vision, wearable integration, and new sports. Walk through the demo, then let's talk about the next phase.",
+   533→    backToDashboard: "Back to dashboard",
+   534→    startTheDemo: "Start the demo",
+   535→    safetyNote:
+   536→      "Reflecta is not a medical device and does not replace a certified trainer, doctor, or physiotherapist.",
+   537→  },
+   538→
+   539→  // ---- Fitness labels ----
+   540→  goals: {
+   541→    fat_loss: "Fat loss",
+   542→    muscle_gain: "Muscle gain",
+   543→    general_fitness: "General fitness",
+   544→    rehabilitation: "Rehabilitation",
+   545→    posture_correction: "Posture correction",
+   546→  },
+   547→  levels: {
+   548→    beginner: "Beginner",
+   549→    intermediate: "Intermediate",
+   550→    advanced: "Advanced",
+   551→  },
+   552→  equipment: {
+   553→    bodyweight: "Bodyweight",
+   554→    dumbbell: "Dumbbell",
+   555→    bench: "Bench",
+   556→    machines: "Machines",
+   557→  },
+   558→
+   559→  // ---- Footer (app shell) ----
+   560→  appFooter: {
+   561→    desc: "Reflecta — Smart AI Fitness Mirror · MVP demo with simulated AI feedback",
+   562→    cameraNote: "Camera data is used for movement analysis.",
+   563→    privacy: "Privacy",
+   564→  },
+   565→
+   566→  // ---- Misc ----
+   567→  secHold: "sec hold",
+   568→  of: "of",
+   569→} as const;
+   570→
+   571→const fa: typeof en = {
+   572→  // ---- Brand ----
+   573→  brand: "ریفلکتا",
+   574→  brandSub: "آینه هوشمند",
+   575→  brandFull: "ریفلکتا — آینه تناسب اندام هوشمند مبتنی بر هوش مصنوعی",
+   576→
+   577→  // ---- Common ----
+   578→  startDemo: "شروع دمو",
+   579→  back: "بازگشت",
+   580→  backToHome: "بازگشت به خانه",
+   581→  viewDashboard: "مشاهده داشبورد",
+   582→  viewFullRoadmap: "مشاهده نقشه راه کامل",
+   583→  viewDetailedReports: "مشاهده گزارش‌های تفصیلی",
+   584→  resetDemoData: "بازنشانی داده‌های دمو",
+   585→  live: "فعال",
+   586→  planned: "برنامه‌ریزی شده",
+   587→  today: "امروز",
+   588→  youAreHere: "شما اینجا هستید",
+   589→  notMedicalDevice: "دستگاه پزشکی نیست",
+   590→  cameraActive: "دوربین فعال · شبیه‌سازی ردیابی حرکت",
+   591→  aiTrackingReady: "ردیابی هوش مصنوعی آماده است",
+   592→  simulationReady: "شبیه‌سازی آماده",
+   593→  logOut: "خروج",
+   594→
+   595→  // ---- Nav ----
+   596→  nav: {
+   597→    dashboard: "داشبورد",
+   598→    plan: "برنامه",
+   599→    train: "تمرین",
+   600→    reports: "گزارش‌ها",
+   601→    trainer: "مربی",
+   602→    roadmap: "نقشه راه",
+   603→  },
+   604→
+   605→  // ---- Landing ----
+   606→  landing: {
+   607→    trainerLogin: "ورود مربی",
+   608→    aiBadge: "آینه تناسب اندام هوشمند مبتنی بر هوش مصنوعی",
+   609→    heroTitle1: "جلوی آینه تمرین کن.",
+   610→    heroTitleHighlight: "هوش مصنوعی مربی‌ات می‌شه.",
+   611→    heroDesc:
+   612→      "بازخورد حرکتی بلادرنگ، شمارش تکرار، نمره فرم، و برنامه‌ریزی تمرین شخصی‌سازی شده — با قدرت بینایی کامپیوتر.",
+   613→    mvpNote: "نسخه دمو · بازخورد هوش مصنوعی در این نمونه اولیه شبیه‌سازی شده.",
+   614→    capabilities: "قابلیت‌ها",
+   615→    featuresTitle: "هر چیزی که یک منطقه تمرین هوشمند نیاز دارد",
+   616→    featuresDesc:
+   617→      "از نشانه‌های حرکتی بلادرنگ تا پیشرفت بلندمدت — ریفلکتا مربیگری، برنامه‌ریزی و تحلیل را در یک دستگاه ترکیب می‌کند.",
+   618→    feat1Title: "بازخورد فرم بلادرنگ",
+   619→    feat1Desc: "نشانه‌های زنده عمق، تمپو و وضعیت بدن هنگام حرکت.",
+   620→    feat2Title: "شمارش تکرار و ست",
+   621→    feat2Desc: "تشخیص خودکار تکرار با دسته‌بندی معتبر و ناقص.",
+   622→    feat3Title: "برنامه‌ریزی هوشمند تمرین",
+   623→    feat3Desc: "برنامه‌های هفتگی متناسب با هدف، سطح و تجهیزات شما.",
+   624→    feat4Title: "داشبورد پیشرفت",
+   625→    feat4Desc: "روند نمره فرم، حجم و ثبات در یک نگاه.",
+   626→    feat5Title: "ادغام گجت‌های پوشیدنی (آینده)",
+   627→    feat5Desc:
+   628→      "برنامه‌ریزی شده: WHOOP، Apple Health، Google Fit برای شدت تطبیقی.",
+   629→    feat6Title: "ادغام دستگاه‌های بدنسازی (آینده)",
+   630→    feat6Desc:
+   631→      "برنامه‌ریزی شده: نیمکت، رک و دستگاه‌ها با ردیابی چند زاویه‌ای.",
+   632→    concept: "مفهوم",
+   633→    howTitle: "آینه‌ای که حرکت شما را می‌بیند — و مربی‌تان می‌شود",
+   634→    howDesc:
+   635→      "یک دستگاه جایگزین دوربین، صفحه نمایش و کلیپ‌بورد مربی می‌شود.",
+   636→    step1Title: "جلوی آینه بایستید",
+   637→    step1Desc:
+   638→      "دوربین و نمایشگر داخلی هستند — نیازی به گجت یا سنسور نیست.",
+   639→    step2Title: "هوش مصنوعی حرکت را تحلیل می‌کند",
+   640→    step2Desc:
+   641→      "نقاط مرجع بدن، زوایای مفاصل و تمپو به صورت بلادرنگ ردیابی می‌شوند.",
+   642→    step3Title: "داشبورد شما پیشرفت را پیگیری می‌کند",
+   643→    step3Desc:
+   644→      "تکرارها، نمره فرم و روندها به طور خودکار ثبت می‌شوند.",
+   645→    step4Title: "مربی‌ها و باشگاه‌ها داده دریافت می‌کنند",
+   646→    step4Desc:
+   647→      "خدمات بهتر و برنامه‌ریزی هوشمندتر از یک پنل مربی یکپارچه.",
+   648→    roadmap: "نقشه راه",
+   649→    roadmapTitle: "از دمو شبیه‌سازی شده تا پلتفرم کامل حرکت",
+   650→    roadmapDesc:
+   651→      "مسیری مرحله‌ای از نمونه اولیه تعاملی امروز تا پلتفرم حرکت تولیدی.",
+   652→    phase1Tag: "فاز ۱",
+   653→    phase1Title: "دموی ذینفعان",
+   654→    phase1Desc:
+   655→      "رابط کاربری آینه هوشمند، داشبورد، بازخورد شبیه‌سازی شده هوش مصنوعی، برنامه‌ریزی تمرین و پنل مربی.",
+   656→    phase2Tag: "فاز ۲",
+   657→    phase2Title: "بینایی کامپیوتر واقعی",
+   658→    phase2Desc:
+   659→      "MediaPipe، MoveNet یا YOLO-Pose با نقاط مرجع واقعی، زوایای مفاصل و شمارش تکرار.",
+   660→    phase3Tag: "فاز ۳",
+   661→    phase3Title: "تمرینات قدرتی گسترده",
+   662→    phase3Desc:
+   663→      "تمرینات دمبل و نیمکت، دستگاه‌های اسکات و پا، به علاوه ردیابی دوربین چند زاویه‌ای.",
+   664→    phase4Tag: "فاز ۴",
+   665→    phase4Title: "ادغام گجت‌های پوشیدنی",
+   666→    phase4Desc:
+   667→      "WHOOP، Apple Health، Google Fit و Fitbit — ضربان قلب، خواب، ریکاوری و شدت تطبیقی.",
+   668→    phase5Tag: "فاز ۵",
+   669→    phase5Title: "ورزش‌های بیشتر",
+   670→    phase5Desc:
+   671→      "پیلاتس، یوگا، رقص، کشش، توانبخشی، تعادل و کلاس‌های کاردیو.",
+   672→    safety1: "داده‌های دوربین برای تحلیل حرکت استفاده می‌شود.",
+   673→    safety2: "بازخورد هوش مصنوعی در این نسخه دمو شبیه‌سازی شده.",
+   674→    safety3:
+   675→      "نسخه‌های آینده نقاط مرجع بدن را پردازش می‌کنند، نه ویدیوی کامل.",
+   676→    safety4:
+   677→      "دستگاه پزشکی نیست — جایگزین مربی معتبر یا فیزیوتراپیست نمی‌شود.",
+   678→    footerDesc:
+   679→      "جلوی آینه تمرین کن. هوش مصنوعی مربی‌ات بشه. نمونه اولیه دمو با بازخورد شبیه‌سازی شده بینایی کامپیوتر.",
+   680→    footerCta: "شروع دمو",
+   681→    copyright: (y: number) =>
+   682→      `© ${y} ریفلکتا · دستگاه پزشکی نیست.`,
+   683→  },
+   684→
+   685→  // ---- Login ----
+   686→  login: {
+   687→    title: "ریفلکتا",
+   688→    subtitle: "پروفایل دموی خود را انتخاب کنید",
+   689→    desc: "نیازی به حساب کاربری نیست. یک پروفایل انتخاب کنید تا آینه، داشبورد و پنل مربی را بررسی کنید.",
+   690→    continueAs: (name: string) => `ادامه به عنوان ${name}`,
+   691→    createNew: "ایجاد پروفایل جدید",
+   692→    createNewDesc: "شروع فرآیند ثبت‌نام برای مشاهده جریان شخصی‌سازی.",
+   693→    privacy: "داده‌های دمو به صورت محلی در مرورگر شما ذخیره می‌شود. می‌توانید هر زمان بازنشانی کنید.",
+   694→  },
+   695→
+   696→  // ---- Onboarding ----
+   697→  onboarding: {
+   698→    title: "پروفایل تمرینی خود را تنظیم کنید",
+   699→    desc: "برنامه، ردیابی و بازخورد شما بر اساس اهداف، سطح و تجهیزات در دسترس شخصی‌سازی خواهد شد.",
+   700→    editing: "ویرایش پروفایل موجود",
+   701→    basics: "اطلاعات پایه",
+   702→    basicsHint: "به ما بگویید چه کسی هستید تا تمرین را متناسب کنیم.",
+   703→    fullName: "نام کامل",
+   704→    age: "سن",
+   705→    height: "قد (سانتی‌متر)",
+   706→    weight: "وزن (کیلوگرم)",
+   707→    gender: "جنسیت",
+   708→    nameRequired: "نام الزامی است.",
+   709→    ageRequired: "سن معتبر الزامی است.",
+   710→    goalLevel: "هدف و سطح",
+   711→    goalLevelHint: "نتیجه اصلی که الان دنبالش هستید را انتخاب کنید.",
+   712→    fitnessLevel: "سطح تناسب اندام",
+   713→    equipment: "تجهیزات",
+   714→    equipmentHint:
+   715→      "چه تجهیزاتی در دسترس دارید. فقط تمرینات سازگار پیشنهاد می‌شود.",
+   716→    schedule: "برنامه و یادداشت‌ها",
+   717→    scheduleHint:
+   718→      "برنامه هفتگی واقعی تنظیم کنید و هر چیزی را که باید بدانیم مشخص کنید.",
+   719→    weeklyDays: "روزهای تمرین هفتگی ترجیحی",
+   720→    day: (n: number) => (n === 1 ? "روز" : "روز"),
+   721→    limitations: "محدودیت‌ها / یادداشت‌های آسیب",
+   722→    limitationsPlaceholder:
+   723→      "مثال: گرفتگی خفیف کمر پایین — از اسکات سنگین پرهیز کنید.",
+   724→    limitationsHint:
+   725→      "اختیاری. برای فیلتر نرم انتخاب تمرین و بازخورد استفاده می‌شود.",
+   726→    saveRegenerate: "ذخیره و بازتولید برنامه",
+   727→    createProfile: "ایجاد پروفایل و تولید برنامه",
+   728→    privacyNote:
+   729→      "پروفایل شما به صورت محلی روی این دستگاه ذخیره می‌شود. هیچ داده‌ای از مرورگر خارج نمی‌شود.",
+   730→    goalFatLoss: "کاهش چربی",
+   731→    goalFatLossDesc: "سوخت‌وساز چربی، لاغری، بهبود شرایط بدنی.",
+   732→    goalMuscleGain: "افزایش عضله",
+   733→    goalMuscleGainDesc: "ساخت قدرت و توده عضلانی خالص.",
+   734→    goalGeneral: "تناسب اندام عمومی",
+   735→    goalGeneralDesc: "حرکت بهتر، احساس بهتر، ثبات بیشتر.",
+   736→    goalRehab: "توانبخشی",
+   737→    goalRehabDesc: "بازسازی کیفیت حرکت پس از آسیب.",
+   738→    goalPosture: "اصلاح وضعیت",
+   739→    goalPostureDesc: "رفع وضعیت نشستن و تراز بدن.",
+   740→  },
+   741→
+   742→  // ---- Dashboard ----
+   743→  dashboard: {
+   744→    welcomeBack: (name: string) => `خوش آمدید، ${name}`,
+   745→    startWorkout: "شروع تمرین",
+   746→    formScoreTrend: "روند نمره فرم",
+   747→    repsBySession: "تکرارها بر اساس جلسه",
+   748→    caloriesPerSession: "کالری بر اساس جلسه",
+   749→    exerciseDistribution: "توزیع تمرینات",
+   750→    repQuality: "کیفیت تکرار",
+   751→    aiCoachSummary: "خلاصه مربی هوشمند",
+   752→    recentSessions: "جلسات اخیر",
+   753→    viewAll: "مشاهده همه",
+   754→    date: "تاریخ",
+   755→    workout: "تمرین",
+   756→    duration: "مدت",
+   757→    avgForm: "فرم میانگین",
+   758→    reps: "تکرار",
+   759→    cal: "کالری",
+   760→    mainIssue: "مشکل اصلی",
+   761→    noSessions: "هنوز جلسه‌ای ندارید",
+   762→    noSessionsDesc:
+   763→      "یک تمرین انجام دهید تا نمرات فرم، روندها و بینش‌های هوش مصنوعی را اینجا ببینید.",
+   764→
+   765→    // Section headings
+   766→    yourDashboard: "داشبورد شما",
+   767→    dashboardDesc: "روندهای فرم، حجم تمرین و بینش‌های هوش مصنوعی از جلسات اخیر شما.",
+   768→    aiInsights: "بینش‌های هوش مصنوعی",
+   769→    whatMirrorNoticed: "آینه متوجه چه چیزی شد",
+   770→    whatMirrorNoticedDesc: "الگوها و توصیه‌های حاصل از داده‌های تمرین اخیر شما.",
+   771→
+   772→    // Stat tile labels
+   773→    thisWeek: "این هفته",
+   774→    workoutsUnit: "تمرین",
+   775→    trainingTime: "زمان تمرین",
+   776→    totalReps: "مجموع تکرارها",
+   777→    avgFormScore: "نمره فرم میانگین",
+   778→    caloriesBurned: "کالری سوخته",
+   779→    bestMovement: "بهترین حرکت",
+   780→    needsAttention: "نیاز به توجه",
+   781→    weeklyConsistency: "ثبات هفتگی",
+   782→    daysUnit: "روز",
+   783→
+   784→    // Stat tile hints
+   785→    activeDays: (n: number) => `${n} روز فعال`,
+   786→    acrossSessions: (n: number) => `در ${n} جلسه`,
+   787→    allMovementsCombined: "تمام حرکات ترکیب شده",
+   788→    acrossAllSessions: "در تمام جلسات",
+   789→    cumulativeEstimate: "تخمین تجمعی",
+   790→    avgFormPct: (score: number) => `${score}٪ فرم میانگین`,
+   791→    mostCommonFocusArea: "رایج‌ترین حوزه تمرکز",
+   792→    activeDaysVsTarget: "روزهای فعال در برابر هدف هفتگی",
+   793→
+   794→    // Chart descriptions
+   795→    formScoreTrendDesc: "نمره فرم میانگین بر اساس جلسه.",
+   796→    repsBySessionDesc: "مجموع تکرارهای انجام شده در هر جلسه.",
+   797→    caloriesPerSessionDesc: "مخارج انرژی تخمینی در هر جلسه.",
+   798→    exerciseDistributionDesc: "حجم تکرار بر اساس حرکت در تمام جلسات.",
+   799→    repQualityDesc: "تکرارهای معتبر در برابر ناقص در هر جلسه.",
+   800→
+   801→    // Chart legend names
+   802→    formScoreLegend: "نمره فرم",
+   803→    totalRepsLegend: "مجموع تکرارها",
+   804→    caloriesLegend: "کالری",
+   805→
+   806→    // AI coach summary card
+   807→    aiCoachSummaryDesc: "اولویت اصلی برای جلسه بعدی شما.",
+   808→    aiCoachPriority: (issue: string) => `${issue} را در تمرین بعدی اولویت قرار دهید. فاز اکسنتریک را آهسته کنید و محدوده حرکتی کامل را هدف قرار دهید.`,
+   809→    aiCoachGood: "به جمع‌آوری تکرارهای باکیفیت ادامه دهید. فرم شما در مسیر درستی قرار دارد.",
+   810→    sessionsLogged: (n: number) => `${n} جلسه ثبت شده`,
+   811→
+   812→    // Recent sessions
+   813→    recentSessionsDesc: (n: number) => `آخرین ${n} تمرین شما، از جدیدترین.`,
+   814→
+   815→    // Early return states
+   816→    selectProfileDesc: "یک پروفایل ریفلکتا انتخاب کنید تا داشبورد شخصی‌سازی شده، روندهای فرم و حجم تمرین را ببینید.",
+   817→    viewFullReports: "مشاهده گزارش‌های کامل",
+   818→
+   819→    // Build-insights strings
+   820→    formTrendingUp: "روند نمره فرم صعودی",
+   821→    formTrendingUpBody: (older: number, recent: number) => `نمره فرم میانگین شما از ${older}٪ به ${recent}٪ در جلسات اخیر افزایش یافت.`,
+   822→    formDipped: "نمره فرم کمی کاهش یافت",
+   823→    formDippedBody: (older: number, recent: number) => `نمره فرم میانگین از ${older}٪ به ${recent}٪ تغییر کرد. روی تمپو و محدوده حرکتی کامل تمرکز کنید.`,
+   824→    formSteady: "نمره فرم پایدار است",
+   825→    formSteadyBody: (score: number) => `نمره فرم میانگین در ${score}٪ پایدار است. ثبات را حفظ کنید تا از فلات عبور کنید.`,
+   826→    buildBaseline: "ایجاد خط پایه",
+   827→    buildBaselineBody: "چند جلسه دیگر را تکمیل کنید تا بینش‌های روند نمره فرم و توصیه‌های شخصی‌سازی شده باز شوند.",
+   828→    squatDepthImproving: "عمق اسکات در حال بهبود است",
+   829→    squatDepthImprovingBody: (delta: number) => `نمره فرم اسکات ${delta}٪ نسبت به جلسات قبلی بهبود یافت. عمق و تمپو هماهنگ شده‌اند.`,
+   830→    watchSquatDepth: "به عمق اسکات توجه کنید",
+   831→    watchSquatDepthBody: (delta: number) => `نمره فرم اسکات اخیراً ${delta}٪ کاهش یافت. فاز اکسنتریک را آهسته کنید و موازی را هدف قرار دهید.`,
+   832→    lowerBodyTempoFast: "تمپو پایین‌تنه سریع است",
+   833→    lowerBodyTempoFastBody: (lower: number, press: number) => `حرکات پایین‌تنه به طور میانگین ${lower}٪ نمره فرم در برابر ${press}٪ در پرس دارند. سرعت فرود در اسکات و لانج را کاهش دهید.`,
+   834→    pushupImproving: "تراز شنا در حال بهبود است",
+   835→    pushupImprovingBody: (older: number, recent: number) => `نمره فرم شنا از ${older}٪ به ${recent}٪ افزایش یافت. خط بدن و عمق در مسیر درستی هستند.`,
+   836→    consistencyCompounds: "ثبات اثربخش است",
+   837→    consistencyCompoundsBody: "سه جلسه در هفته با فرم متمرکز بهتر از پنج جلسه عجله‌ای است. روزهای تمرین این هفته را مشخص کنید.",
+   838→  },
+   839→
+   840→  // ---- Workout Plan ----
+   841→  plan: {
+   842→    thisWeek: "این هفته",
+   843→    weeklyPlan: (name: string) => `برنامه هفتگی ${name}`,
+   844→    planDesc:
+   845→      "برنامه مبتنی بر قوانین متناسب با هدف، سطح و تجهیزات شما.",
+   846→    startTodaysWorkout: "شروع تمرین امروز",
+   847→    startFreeTraining: "تمرین آزاد",
+   848→    viewExerciseRules: "مشاهده قوانین تمرین",
+   849→    upNextToday: "بعدی برای امروز",
+   850→    workoutBreakdown: "تفکیک تمرین",
+   851→    workoutDesc:
+   852→      "آینه هوشمند شبیه‌سازی شده شما تکرارها، نمره فرم و تمپو را در هر ست ردیابی می‌کند و بین ست‌ها استراحت می‌دهد.",
+   853→    exercises: "تمرین",
+   854→    min: "دقیقه",
+   855→    workoutsThisWeek: "تمرینات این هفته",
+   856→    sessions: "جلسه",
+   857→    totalSets: "مجموع ست‌ها",
+   858→    sets: "ست",
+   859→    totalReps: "مجموع تکرارها",
+   860→    estWeeklyMin: "دقیقه تخمینی هفتگی",
+   861→    planDays: "روزهای برنامه",
+   862→    sessionsScheduled: (n: number) => `${n} جلسه برنامه‌ریزی شده`,
+   863→    noProfile: "پروفایلی انتخاب نشده",
+   864→    noProfileDesc:
+   865→      "یک پروفایل ریفلکتا انتخاب یا ایجاد کنید تا برنامه هفتگی متناسب با هدف، سطح و تجهیزات تولید شود.",
+   866→    selectProfile: "انتخاب پروفایل",
+   867→  },
+   868→
+   869→  // ---- Training Selection ----
+   870→  training: {
+   871→    trainingMode: "حالت تمرین",
+   872→    chooseSession: "جلسه آینه خود را انتخاب کنید",
+   873→    chooseSessionDesc:
+   874→      "تمرین امروز را انتخاب کنید، تمرین آزاد بروید، یا یک جلسه تحلیل تمرین تکی اجرا کنید.",
+   875→    todaysWorkout: "تمرین امروز",
+   876→    freeTraining: "تمرین آزاد",
+   877→    freeTrainingDesc:
+   878→      "جلسه اسکات شبیه‌سازی شده سریع برای بررسی رابط کاربری آینه.",
+   879→    exercise: "تمرین",
+   880→    repsLabel: "تکرار",
+   881→    startFreeTraining: "شروع تمرین آزاد",
+   882→    startTodaysWorkout: "شروع تمرین امروز",
+   883→    singleExercise: "تحلیل تمرین تکی",
+   884→    exercisesAvailable: (n: number) => `${n} تمرین موجود`,
+   885→    startAnalysis: (name: string) => `شروع تحلیل ${name}`,
+   886→    trackedJoints: (n: number) => `${n} مفصل ردیابی شده`,
+   887→    aiTrackingSim: "ردیابی هوش مصنوعی: شبیه‌سازی آماده",
+   888→  },
+   889→
+   890→  // ---- Smart Mirror ----
+   891→  mirror: {
+   892→    pressStart: "دکمه شروع را برای ردیابی حرکت فشار دهید.",
+   893→    ready: "آماده. دکمه شروع را برای ردیابی حرکت فشار دهید.",
+   894→    tracking: (name: string, set: number, total: number) =>
+   895→      `ردیابی ${name} — ست ${set} از ${total}.`,
+   896→    restComplete: "استراحت تمام. ست بعدی.",
+   897→    restLeft: (s: number) => `استراحت — ${s} ثانیه مانده. نفس عمیق بکشید.`,
+   898→    setComplete: (s: number) => `ست تمام. ${s} ثانیه استراحت.`,
+   899→    nextExercise: (name: string, set: number, total: number) =>
+   900→      `بعدی: ${name} — ست ${set} از ${total}.`,
+   901→    start: "شروع",
+   902→    pause: "توقف",
+   903→    resume: "ادامه",
+   904→    skip: "رد شدن",
+   905→    finish: "پایان",
+   906→    endSession: "پایان جلسه",
+   907→    rest: "استراحت",
+   908→    trackingLabel: "ردیابی",
+   909→    completed: "تکمیل شده",
+   910→    sessionComplete: "جلسه کامل شد",
+   911→    backToDashboard: "بازگشت به داشبورد",
+   912→  },
+   913→
+   914→  // ---- Session Summary ----
+   915→  summary: {
+   916→    sessionComplete: "جلسه کامل شد",
+   917→    noSessions: "هنوز جلسه‌ای ندارید",
+   918→    noSessionsDesc:
+   919→      "یک تمرین انجام دهید تا خلاصه جلسه، کیفیت تکرار و توصیه‌های هوش مصنوعی را ببینید.",
+   920→    startWorkout: "شروع یک تمرین",
+   921→    duration: "مدت",
+   922→    totalReps: "مجموع تکرارها",
+   923→    validReps: "تکرارهای معتبر",
+   924→    avgFormScore: "نمره فرم میانگین",
+   925→    caloriesBurned: "کالری سوخته",
+   926→    bestMovement: "بهترین حرکت",
+   927→    needsAttention: "نیاز به توجه",
+   928→    perExerciseBreakdown: "تفکیک بر اساس تمرین",
+   929→    breakdownDesc: "تعداد تکرار و نمره فرم میانگین بر اساس هر حرکت.",
+   930→    exercise: "تمرین",
+   931→    total: "مجموع",
+   932→    valid: "معتبر",
+   933→    incomplete: "ناقص",
+   934→    avgForm: "فرم میانگین",
+   935→    repQuality: "کیفیت تکرار",
+   936→    repQualityDesc: "تکرارهای معتبر در برابر ناقص در این جلسه.",
+   937→    totalRepsLabel: "مجموع تکرارها",
+   938→    validLabel: (n: number) => `معتبر · ${n}`,
+   939→    incompleteLabel: (n: number) => `ناقص · ${n}`,
+   940→    aiRecommendation: "توصیه هوش مصنوعی",
+   941→    bestMovementLabel: "بهترین حرکت",
+   942→    focusLabel: "تمرکز",
+   943→    viewDetailedReport: "مشاهده گزارش تفصیلی",
+   944→    repeatWorkout: "تکرار تمرین",
+   945→    goToDashboard: "رفتن به داشبورد",
+   946→    validPctOfTotal: (p: number) => `${p}٪ از کل تکرارها`,
+   947→    best: "بهترین",
+   948→  },
+   949→
+   950→  // ---- Reports ----
+   951→  reports: {
+   952→    title: "گزارش‌های پیشرفت",
+   953→    desc: "روند نمره فرم، حجم و ثبات را در طول زمان پیگیری کنید.",
+   954→    formTrend: "روند نمره فرم",
+   955→    volumeTrend: "روند حجم",
+   956→    caloriesTrend: "روند کالری",
+   957→    tempoTrend: "روند تمپو",
+   958→    avgForm: "نمره فرم میانگین",
+   959→    totalReps: "مجموع تکرارها",
+   960→    totalCalories: "مجموع کالری",
+   961→    tempoDistribution: "توزیع تمپو",
+   962→    noData: "هنوز داده‌ای ندارید.",
+   963→    noDataDesc: "یک تمرین انجام دهید تا نمودارهای پیشرفت پر شوند.",
+   964→    good: "خوب",
+   965→    fast: "سریع",
+   966→    slow: "آهسته",
+   967→  },
+   968→
+   969→  // ---- Admin ----
+   970→  admin: {
+   971→    title: "نظارت بر اعضا و مدیریت قوانین تمرین",
+   972→    desc: "نمای B2B برای مربی‌ها و باشگاه‌ها برای پیگیری پیشرفت اعضا و پیکربندی قوانین ردیابی هوش مصنوعی.",
+   973→    totalUsers: "مجموع کاربران",
+   974→    activeThisWeek: "فعال این هفته",
+   975→    avgFormScore: "نمره فرم میانگین",
+   976→    topMistake: "اشتباه رایج",
+   977→    topExercise: "تمرین برتر",
+   978→    weeklyEngagement: "مشارکت هفتگی",
+   979→    memberEngagement: "مشارکت اعضا",
+   980→    memberEngagementDesc: "مجموع جلسات به ازای هر عضو",
+   981→    avgFormByUser: "نمره فرم میانگین به ازای هر کاربر",
+   982→    avgFormByUserDesc: "رنگ بازتاب‌دهنده باند عملکرد است",
+   983→    memberProgress: "پیشرفت اعضا",
+   984→    memberCount: (f: number, t: number) => `${f} از ${t} عضو`,
+   985→    filterPlaceholder: "فیلتر بر اساس نام یا مشکل",
+   986→    user: "کاربر",
+   987→    lastWorkout: "آخرین تمرین",
+   988→    sessions: "جلسات",
+   989→    mainIssue: "مشکل اصلی",
+   990→    status: "وضعیت",
+   991→    improving: "بهبود",
+   992→    stable: "پایدار",
+   993→    declining: "کاهش",
+   994→    exerciseRules: "پیکربندی قوانین ردیابی هوش مصنوعی",
+   995→    exerciseRulesDesc:
+   996→      "این قوانین موتور شبیه‌سازی شده هوش مصنوعی را هدایت می‌کنند. در فاز ۲ توسط خط لوله بینایی کامپیوتر واقعی مصرف خواهند شد.",
+   997→    exerciseRulesDb: "پایگاه داده قوانین تمرین",
+   998→    targetMuscles: "عضلات هدف",
+   999→    equip: "تجهیزات",
+  1000→    difficulty: "سختی",
+  1001→    estDuration: "مدت تخمینی",
+  1002→    trackedJoints: "مفاصل ردیابی شده",
+  1003→    repCountingRules: "قوانین شمارش تکرار (جانگهدار)",
+  1004→    commonMistakes: "اشتباهات رایج",
+  1005→    feedbackMsgs: "پیام‌های بازخورد",
+  1006→    saved: "ذخیره شد (دمو)",
+  1007→    saveChanges: "ذخیره تغییرات",
+  1008→    instructions: "دستورالعمل‌ها",
+  1009→    demoOnly: "فقط داده دمو. نام اعضا ساختگی هستند.",
+  1010→  },
+  1011→
+  1012→  // ---- Roadmap ----
+  1013→  roadmap: {
+  1014→    title: "از دمو شبیه‌سازی شده تا پلتفرم کامل حرکت",
+  1015→    desc: "ریفلکتا به کجا می‌رود — بینایی کامپیوتر واقعی، گجت‌های پوشیدنی، دستگاه‌های باشگاه و ورزش‌های جدید.",
+  1016→    phase1: {
+  1017→      tag: "فعال در این دمو",
+  1018→      title: "دموی ذینفعان",
+  1019→      desc: "تجربه پایه ریفلکتا — رابط کاربری آینه هوشمند، ردیابی تمرین مبتنی بر هوش مصنوعی، برنامه‌ریزی و پنل مربی. تمام بازخوردهای هوش مصنوعی در حال حاضر شبیه‌سازی شده‌اند.",
+  1020→      features: [
+  1021→        "رابط کاربری آینه هوشمند",
+  1022→        "داشبورد همراه",
+  1023→        "بازخورد شبیه‌سازی شده هوش مصنوعی",
+  1024→        "برنامه‌ریزی تمرین",
+  1025→        "پنل مربی / مدیر",
+  1026→      ],
+  1027→    },
+  1028→    phase2: {
+  1029→      tag: "بعدی",
+  1030→      title: "بینایی کامپیوتر واقعی",
+  1031→      desc: "شبیه‌سازی را با تخمین ژست روی دستگاه جایگزین کنید. نقاط مرجع واقعی، زوایای مفاصل واقعی و شمارش تکرار واقعی.",
+  1032→      features: [
+  1033→        "ادغام MediaPipe / MoveNet / YOLO-Pose",
+  1034→        "نقاط مرجع واقعی",
+  1035→        "محاسبه زاویه مفاصل",
+  1036→        "شمارش تکرار واقعی",
+  1037→        "امتیازدهی فرم واقعی",
+  1038→      ],
+  1039→    },
+  1040→    phase3: {
+  1041→      tag: "فاز ۳",
+  1042→      title: "تمرینات قدرتی گسترده",
+  1043→      desc: "کتابخانه تمرین را فراتر از تمرینات پایه وزن بدن گسترش دهید. حرکات دمبل و دستگاه و پشتیبانی دوربین چند زاویه‌ای.",
+  1044→      features: [
+  1045→        "تمرینات دمبل",
+  1046→        "تمرینات نیمکت",
+  1047→        "دستگاه‌های اسکات و پا",
+  1048→        "ادغام دستگاه‌های باشگاه",
+  1049→        "پشتیبانی دوربین چند زاویه‌ای",
+  1050→      ],
+  1051→    },
+  1052→    phase4: {
+  1053→      tag: "فاز ۴",
+  1054→      title: "ادغام گجت‌های پوشیدنی",
+  1055→      desc: "ریفلکتا را به گجت‌های موجود اعضا متصل کنید. داده‌های ریکاوری، خواب و ضربان قلب وارد موتور برنامه‌ریزی می‌شوند.",
+  1056→      callout:
+  1057→        "اگر داده گجت خواب ضعیف یا ریکاوری پایین را نشان دهد، سیستم تمرین سبک‌تری پیشنهاد می‌دهد.",
+  1058→      features: [
+  1059→        "WHOOP / Apple Health / Google Fit / Fitbit",
+  1060→        "ضربان قلب",
+  1061→        "خواب و ریکاوری",
+  1062→        "سطح فعالیت",
+  1063→        "تخمین خستگی",
+  1064→        "شدت تمرین روزانه تطبیقی",
+  1065→      ],
+  1066→    },
+  1067→    phase5: {
+  1068→      tag: "فاز ۵",
+  1069→      title: "ورزش‌های بیشتر",
+  1070→      desc: "فراتر از قدرت به رشته‌های حرکتی بروید که بیشترین بهره را از بازخورد فرم بلادرنگ می‌برند — تحرک، توانبخشی، کاردیو.",
+  1071→      features: [
+  1072→        "پیلاتس",
+  1073→        "یوگا",
+  1074→        "رقص",
+  1075→        "کشش",
+  1076→        "توانبخشی",
+  1077→        "تمرین تعادل",
+  1078→        "کلاس‌های کاردیو",
+  1079→      ],
+  1080→    },
+  1081→    ctaTitle: "در آینده هوشمند حرکت سرمایه‌گذاری کنید",
+  1082→    ctaDesc: "ریفلکتا در حال جذب سرمایه برای عرضه بینایی کامپیوتر واقعی، ادغام گجت و ورزش‌های جدید است.",
+  1083→    backToDashboard: "بازگشت به داشبورد",
+  1084→    startTheDemo: "شروع دمو",
+  1085→    safetyNote:
+  1086→      "ریفلکتا دستگاه پزشکی نیست و جایگزین مربی معتبر، پزشک یا فیزیوتراپیست نمی‌شود.",
+  1087→  },
+  1088→
+  1089→  // ---- Fitness labels ----
+  1090→  goals: {
+  1091→    fat_loss: "کاهش چربی",
+  1092→    muscle_gain: "افزایش عضله",
+  1093→    general_fitness: "تناسب اندام عمومی",
+  1094→    rehabilitation: "توانبخشی",
+  1095→    posture_correction: "اصلاح وضعیت",
+  1096→  },
+  1097→  levels: {
+  1098→    beginner: "مبتدی",
+  1099→    intermediate: "متوسط",
+  1100→    advanced: "پیشرفته",
+  1101→  },
+  1102→  equipment: {
+  1103→    bodyweight: "وزن بدن",
+  1104→    dumbbell: "دمبل",
+  1105→    bench: "نیمکت",
+  1106→    machines: "دستگاه",
+  1107→  },
+  1108→
+  1109→  // ---- Footer (app shell) ----
+  1110→  appFooter: {
+  1111→    desc: "ریفلکتا — آینه تناسب اندام هوشمند · دمو با بازخورد شبیه‌سازی شده هوش مصنوعی",
+  1112→    cameraNote: "داده‌های دوربین برای تحلیل حرکت استفاده می‌شود.",
+  1113→    privacy: "حریم خصوصی",
+  1114→  },
+  1115→
+  1116→  // ---- Misc ----
+  1117→  secHold: "ثانیه نگه‌دار",
+  1118→  of: "از",
+  1119→};
+  1120→
+  1121→// ---------- Dictionaries ---------------------------------------------------
+  1122→
+  1123→const dictionaries: Record<Lang, typeof en> = { en, fa };
+  1124→
+  1125→// ---------- Hook ------------------------------------------------------------
+  1126→
+  1127→/**
+  1128→ * `useT()` returns the full translation dictionary for the current language.
+  1129→ * Usage: const t = useT(); then `t.landing.heroTitle1`, `t.nav.dashboard`, etc.
+  1130→ */
+  1131→export function useT() {
+  1132→  const lang = useApp((s) => s.lang);
+  1133→  return dictionaries[lang];
+  1134→}
+  1135→
+  1136→/** Returns "rtl" for Farsi, "ltr" otherwise. */
+  1137→export function useDir(): "rtl" | "ltr" {
+  1138→  const lang = useApp((s) => s.lang);
+  1139→  return lang === "fa" ? "rtl" : "ltr";
+  1140→}
+  1141→
+  1142→/** Returns true if the current language is RTL. */
+  1143→export function useIsRTL(): boolean {
+  1144→  return useApp((s) => s.lang) === "fa";
+  1145→}
+  1146→
+  1147→/** Shorthand for localized fitness labels. */
+  1148→export function useLabels() {
+  1149→  const t = useT();
+  1150→  return {
+  1151→    goalLabels: t.goals as Record<string, string>,
+  1152→    levelLabels: t.levels as Record<string, string>,
+  1153→    equipmentLabels: t.equipment as Record<string, string>,
+  1154→  };
+  1155→}
+  1156→

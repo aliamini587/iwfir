@@ -1,0 +1,1079 @@
+     1→"use client";
+     2→
+     3→import * as React from "react";
+     4→import { motion } from "framer-motion";
+     5→import {
+     6→  Activity,
+     7→  AlertTriangle,
+     8→  ArrowRight,
+     9→  CalendarCheck,
+    10→  Clock,
+    11→  Dumbbell,
+    12→  Flame,
+    13→  Lightbulb,
+    14→  Repeat2,
+    15→  Scale,
+    16→  Target,
+    17→  TrendingDown,
+    18→  TrendingUp,
+    19→  UserRound,
+    20→  Zap,
+    21→} from "lucide-react";
+    22→import {
+    23→  Area,
+    24→  AreaChart,
+    25→  Bar,
+    26→  BarChart,
+    27→  CartesianGrid,
+    28→  Cell,
+    29→  Legend,
+    30→  Pie,
+    31→  PieChart,
+    32→  ResponsiveContainer,
+    33→  Tooltip,
+    34→  XAxis,
+    35→  YAxis,
+    36→} from "recharts";
+    37→import { useApp, useActiveUser } from "@/lib/store";
+    38→import { MOCK_AI_INSIGHTS } from "@/lib/mockData";
+    39→import type { ExerciseId, WorkoutSession } from "@/lib/types";
+    40→import { fmtDate, fmtDuration, scoreColor } from "@/lib/format";
+    41→import { useT, useLabels } from "@/lib/i18n";
+    42→import { GlassCard, Pill, SectionHeading, StatTile } from "@/components/shared/primitives";
+    43→import { Button } from "@/components/ui/button";
+    44→import {
+    45→  Table,
+    46→  TableBody,
+    47→  TableCell,
+    48→  TableHead,
+    49→  TableHeader,
+    50→  TableRow,
+    51→} from "@/components/ui/table";
+    52→import { cn } from "@/lib/utils";
+    53→
+    54→const PALETTE = ["#34d399", "#22d3ee", "#fbbf24", "#fb7185", "#a78bfa"];
+    55→
+    56→const AXIS_TICK = { fill: "#94a3b8", fontSize: 11 } as const;
+    57→const GRID_STROKE = "rgba(255,255,255,0.06)";
+    58→
+    59→const tooltipStyle = {
+    60→  background: "rgba(13, 16, 23, 0.92)",
+    61→  border: "1px solid rgba(255,255,255,0.1)",
+    62→  borderRadius: 12,
+    63→  backdropFilter: "blur(12px)",
+    64→  color: "#e2e8f0",
+    65→  fontSize: 12,
+    66→  boxShadow: "0 8px 30px rgba(0,0,0,0.4)",
+    67→} as const;
+    68→
+    69→type StatAccent = "emerald" | "cyan" | "amber" | "rose";
+    70→
+    71→function scoreAccent(score: number): StatAccent {
+    72→  if (score >= 85) return "emerald";
+    73→  if (score >= 75) return "cyan";
+    74→  if (score >= 65) return "amber";
+    75→  return "rose";
+    76→}
+    77→
+    78→function scoreBarClass(score: number): string {
+    79→  if (score >= 85) return "bg-emerald-400";
+    80→  if (score >= 75) return "bg-cyan-300";
+    81→  if (score >= 65) return "bg-amber-300";
+    82→  return "bg-rose-400";
+    83→}
+    84→
+    85→// ---- Pure aggregation helpers ----------------------------------------------
+    86→
+    87→function last7DaysSessions(sessions: WorkoutSession[]): WorkoutSession[] {
+    88→  const cutoff = Date.now() - 7 * 24 * 60 * 60 * 1000;
+    89→  return sessions.filter((s) => new Date(s.date).getTime() >= cutoff);
+    90→}
+    91→
+    92→function distinctDaysCount(sessions: WorkoutSession[]): number {
+    93→  const days = new Set<string>();
+    94→  for (const s of sessions) {
+    95→    const d = new Date(s.date);
+    96→    days.add(`${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`);
+    97→  }
+    98→  return days.size;
+    99→}
+   100→
+   101→function avgScore(sessions: WorkoutSession[]): number {
+   102→  if (sessions.length === 0) return 0;
+   103→  return Math.round(
+   104→    sessions.reduce((sum, s) => sum + s.averageFormScore, 0) / sessions.length
+   105→  );
+   106→}
+   107→
+   108→function exerciseAvgFor(
+   109→  sessions: WorkoutSession[],
+   110→  exerciseId: ExerciseId
+   111→): number | null {
+   112→  const scores: number[] = [];
+   113→  for (const s of sessions) {
+   114→    const e = s.exercises.find((x) => x.exerciseId === exerciseId);
+   115→    if (e) scores.push(e.averageFormScore);
+   116→  }
+   117→  if (scores.length === 0) return null;
+   118→  return Math.round(scores.reduce((a, b) => a + b, 0) / scores.length);
+   119→}
+   120→
+   121→interface ExerciseAgg {
+   122→  exerciseId: ExerciseId;
+   123→  exerciseName: string;
+   124→  avgScore: number;
+   125→  totalReps: number;
+   126→}
+   127→
+   128→function aggregateExercises(sessions: WorkoutSession[]): ExerciseAgg[] {
+   129→  const map = new Map<
+   130→    ExerciseId,
+   131→    {
+   132→      exerciseId: ExerciseId;
+   133→      exerciseName: string;
+   134→      scoreSum: number;
+   135→      totalReps: number;
+   136→      count: number;
+   137→    }
+   138→  >();
+   139→  for (const s of sessions) {
+   140→    for (const e of s.exercises) {
+   141→      const cur = map.get(e.exerciseId);
+   142→      if (cur) {
+   143→        cur.scoreSum += e.averageFormScore;
+   144→        cur.totalReps += e.totalReps;
+   145→        cur.count += 1;
+   146→      } else {
+   147→        map.set(e.exerciseId, {
+   148→          exerciseId: e.exerciseId,
+   149→          exerciseName: e.exerciseName,
+   150→          scoreSum: e.averageFormScore,
+   151→          totalReps: e.totalReps,
+   152→          count: 1,
+   153→        });
+   154→      }
+   155→    }
+   156→  }
+   157→  return Array.from(map.values()).map((x) => ({
+   158→    exerciseId: x.exerciseId,
+   159→    exerciseName: x.exerciseName,
+   160→    avgScore: Math.round(x.scoreSum / x.count),
+   161→    totalReps: x.totalReps,
+   162→  }));
+   163→}
+   164→
+   165→function mostCommonNeedsAttention(sessions: WorkoutSession[]): string {
+   166→  const counts = new Map<string, number>();
+   167→  for (const s of sessions) {
+   168→    counts.set(s.needsAttention, (counts.get(s.needsAttention) ?? 0) + 1);
+   169→  }
+   170→  let best = "";
+   171→  let bestCount = 0;
+   172→  for (const [k, v] of counts) {
+   173→    if (v > bestCount) {
+   174→      best = k;
+   175→      bestCount = v;
+   176→    }
+   177→  }
+   178→  return best;
+   179→}
+   180→
+   181→interface Insight {
+   182→  icon: React.ReactNode;
+   183→  tone: "emerald" | "cyan" | "amber" | "rose";
+   184→  title: string;
+   185→  body: string;
+   186→}
+   187→
+   188→/** Translation strings needed by buildInsights */
+   189→interface InsightI18n {
+   190→  formTrendingUp: string;
+   191→  formTrendingUpBody: (older: number, recent: number) => string;
+   192→  formDipped: string;
+   193→  formDippedBody: (older: number, recent: number) => string;
+   194→  formSteady: string;
+   195→  formSteadyBody: (score: number) => string;
+   196→  buildBaseline: string;
+   197→  buildBaselineBody: string;
+   198→  squatDepthImproving: string;
+   199→  squatDepthImprovingBody: (delta: number) => string;
+   200→  watchSquatDepth: string;
+   201→  watchSquatDepthBody: (delta: number) => string;
+   202→  lowerBodyTempoFast: string;
+   203→  lowerBodyTempoFastBody: (lower: number, press: number) => string;
+   204→  pushupImproving: string;
+   205→  pushupImprovingBody: (older: number, recent: number) => string;
+   206→  consistencyCompounds: string;
+   207→  consistencyCompoundsBody: string;
+   208→}
+   209→
+   210→function buildInsights(
+   211→  sessions: WorkoutSession[],
+   212→  tr: InsightI18n
+   213→): Insight[] {
+   214→  const insights: Insight[] = [];
+   215→  const chronological = [...sessions].reverse();
+   216→
+   217→  // 1. Form score trend (recent 3 vs older 3).
+   218→  if (chronological.length >= 4) {
+   219→    const mid = Math.max(3, Math.floor(chronological.length / 2));
+   220→    const older = chronological.slice(0, mid);
+   221→    const recent = chronological.slice(mid);
+   222→    const olderAvg = avgScore(older);
+   223→    const recentAvg = avgScore(recent);
+   224→    const delta = recentAvg - olderAvg;
+   225→    if (delta > 0) {
+   226→      insights.push({
+   227→        icon: <TrendingUp className="h-4 w-4" />,
+   228→        tone: "emerald",
+   229→        title: tr.formTrendingUp,
+   230→        body: tr.formTrendingUpBody(olderAvg, recentAvg),
+   231→      });
+   232→    } else if (delta < 0) {
+   233→      insights.push({
+   234→        icon: <TrendingDown className="h-4 w-4" />,
+   235→        tone: "amber",
+   236→        title: tr.formDipped,
+   237→        body: tr.formDippedBody(olderAvg, recentAvg),
+   238→      });
+   239→    } else {
+   240→      insights.push({
+   241→        icon: <Activity className="h-4 w-4" />,
+   242→        tone: "cyan",
+   243→        title: tr.formSteady,
+   244→        body: tr.formSteadyBody(recentAvg),
+   245→      });
+   246→    }
+   247→  } else {
+   248→    insights.push({
+   249→      icon: <Activity className="h-4 w-4" />,
+   250→      tone: "cyan",
+   251→      title: tr.buildBaseline,
+   252→      body: tr.buildBaselineBody,
+   253→    });
+   254→  }
+   255→
+   256→  // 2. Squat depth improvement.
+   257→  if (chronological.length >= 4) {
+   258→    const mid = Math.max(2, Math.floor(chronological.length / 2));
+   259→    const olderSquat = exerciseAvgFor(chronological.slice(0, mid), "squat");
+   260→    const recentSquat = exerciseAvgFor(chronological.slice(mid), "squat");
+   261→    if (olderSquat !== null && recentSquat !== null) {
+   262→      const delta = recentSquat - olderSquat;
+   263→      if (delta >= 3) {
+   264→        insights.push({
+   265→          icon: <Target className="h-4 w-4" />,
+   266→          tone: "emerald",
+   267→          title: tr.squatDepthImproving,
+   268→          body: tr.squatDepthImprovingBody(delta),
+   269→        });
+   270→      } else if (delta <= -3) {
+   271→        insights.push({
+   272→          icon: <AlertTriangle className="h-4 w-4" />,
+   273→          tone: "amber",
+   274→          title: tr.watchSquatDepth,
+   275→          body: tr.watchSquatDepthBody(Math.abs(delta)),
+   276→        });
+   277→      }
+   278→    }
+   279→  }
+   280→
+   281→  // 3. Lower-body tempo insight.
+   282→  const squatAvg = exerciseAvgFor(sessions, "squat");
+   283→  const lungeAvg = exerciseAvgFor(sessions, "lunge");
+   284→  const pressAvg = exerciseAvgFor(sessions, "dumbbell_shoulder_press");
+   285→  if (squatAvg !== null && pressAvg !== null && squatAvg < pressAvg - 5) {
+   286→    const lower = lungeAvg !== null ? Math.min(squatAvg, lungeAvg) : squatAvg;
+   287→    insights.push({
+   288→      icon: <Zap className="h-4 w-4" />,
+   289→      tone: "amber",
+   290→      title: tr.lowerBodyTempoFast,
+   291→      body: tr.lowerBodyTempoFastBody(lower, pressAvg),
+   292→    });
+   293→  }
+   294→
+   295→  // 4. Push-up trend.
+   296→  if (chronological.length >= 4) {
+   297→    const mid = Math.max(2, Math.floor(chronological.length / 2));
+   298→    const olderPush = exerciseAvgFor(chronological.slice(0, mid), "push_up");
+   299→    const recentPush = exerciseAvgFor(chronological.slice(mid), "push_up");
+   300→    if (olderPush !== null && recentPush !== null && recentPush > olderPush) {
+   301→      insights.push({
+   302→        icon: <TrendingUp className="h-4 w-4" />,
+   303→        tone: "emerald",
+   304→        title: tr.pushupImproving,
+   305→        body: tr.pushupImprovingBody(olderPush, recentPush),
+   306→      });
+   307→    }
+   308→  }
+   309→
+   310→  // 5. Fallback consistency insight.
+   311→  if (insights.length < 3) {
+   312→    insights.push({
+   313→      icon: <Lightbulb className="h-4 w-4" />,
+   314→      tone: "cyan",
+   315→      title: tr.consistencyCompounds,
+   316→      body: tr.consistencyCompoundsBody,
+   317→    });
+   318→  }
+   319→
+   320→  return insights.slice(0, 4);
+   321→}
+   322→
+   323→// ---- Component --------------------------------------------------------------
+   324→
+   325→export function DashboardView() {
+   326→  const activeUserId = useApp((s) => s.activeUserId);
+   327→  const allSessions = useApp((s) => s.sessions);
+   328→  const go = useApp((s) => s.go);
+   329→  const user = useActiveUser();
+   330→  const t = useT();
+   331→  const { goalLabels, levelLabels } = useLabels();
+   332→
+   333→  if (!activeUserId || !user) {
+   334→    return (
+   335→      <GlassCard className="mx-auto max-w-md p-8 text-center" strong>
+   336→        <div className="mx-auto mb-4 grid h-12 w-12 place-items-center rounded-full bg-emerald-500/10 text-emerald-300 ring-1 ring-emerald-400/30">
+   337→          <UserRound className="h-6 w-6" />
+   338→        </div>
+   339→        <h2 className="text-xl font-semibold">{t.dashboard.noSessions}</h2>
+   340→        <p className="mt-1 text-sm text-muted-foreground">
+   341→          {t.dashboard.selectProfileDesc}
+   342→        </p>
+   343→        <Button className="mt-5" onClick={() => go("login")}>
+   344→          {t.plan.selectProfile}
+   345→          <ArrowRight className="h-4 w-4" />
+   346→        </Button>
+   347→      </GlassCard>
+   348→    );
+   349→  }
+   350→
+   351→  const sessions = allSessions
+   352→    .filter((s) => s.userId === activeUserId)
+   353→    .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
+   354→
+   355→  if (sessions.length === 0) {
+   356→    return (
+   357→      <GlassCard className="mx-auto max-w-md p-8 text-center" strong>
+   358→        <div className="mx-auto mb-4 grid h-12 w-12 place-items-center rounded-full bg-emerald-500/10 text-emerald-300 ring-1 ring-emerald-400/30">
+   359→          <Dumbbell className="h-6 w-6" />
+   360→        </div>
+   361→        <h2 className="text-xl font-semibold">{t.dashboard.noSessions}</h2>
+   362→        <p className="mt-1 text-sm text-muted-foreground">
+   363→          {t.dashboard.noSessionsDesc}
+   364→        </p>
+   365→        <Button className="mt-5" onClick={() => go("training_select")}>
+   366→          {t.dashboard.startWorkout}
+   367→          <ArrowRight className="h-4 w-4" />
+   368→        </Button>
+   369→      </GlassCard>
+   370→    );
+   371→  }
+   372→
+   373→  // ---- Derived stats --------------------------------------------------------
+   374→  const weekSessions = last7DaysSessions(sessions);
+   375→  const totalDuration = sessions.reduce((s, x) => s + x.durationSec, 0);
+   376→  const totalReps = sessions.reduce((s, x) => s + x.totalReps, 0);
+   377→  const totalCalories = sessions.reduce((s, x) => s + x.caloriesBurned, 0);
+   378→  const avgFormScore = avgScore(sessions);
+   379→
+   380→  const recentForBest = sessions.slice(0, 6);
+   381→  const aggExercises = aggregateExercises(recentForBest);
+   382→  const bestExercise =
+   383→    aggExercises.length > 0
+   384→      ? aggExercises.reduce((best, x) =>
+   385→          x.avgScore > best.avgScore ? x : best
+   386→        )
+   387→      : null;
+   388→
+   389→  const needsAttention = mostCommonNeedsAttention(sessions);
+   390→  const weekDaysTrained = distinctDaysCount(weekSessions);
+   391→  const weeklyTarget = user.weeklyTrainingDays;
+   392→
+   393→  // ---- Chart data -----------------------------------------------------------
+   394→  const chronological = [...sessions].reverse();
+   395→  const formTrendData = chronological.map((s) => ({
+   396→    date: fmtDate(s.date),
+   397→    score: s.averageFormScore,
+   398→  }));
+   399→  const repsData = chronological.map((s) => ({
+   400→    date: fmtDate(s.date),
+   401→    reps: s.totalReps,
+   402→  }));
+   403→  const caloriesData = chronological.map((s) => ({
+   404→    date: fmtDate(s.date),
+   405→    calories: s.caloriesBurned,
+   406→  }));
+   407→  const repQualityData = chronological.map((s) => ({
+   408→    date: fmtDate(s.date),
+   409→    valid: s.validReps,
+   410→    incomplete: s.incompleteReps,
+   411→  }));
+   412→  const exerciseDist = aggExercises.map((x, i) => ({
+   413→    name: x.exerciseName,
+   414→    value: x.totalReps,
+   415→    color: PALETTE[i % PALETTE.length],
+   416→  }));
+   417→
+   418→  // ---- Insight translations -------------------------------------------------
+   419→  const insightTr: InsightI18n = {
+   420→    formTrendingUp: t.dashboard.formTrendingUp,
+   421→    formTrendingUpBody: t.dashboard.formTrendingUpBody,
+   422→    formDipped: t.dashboard.formDipped,
+   423→    formDippedBody: t.dashboard.formDippedBody,
+   424→    formSteady: t.dashboard.formSteady,
+   425→    formSteadyBody: t.dashboard.formSteadyBody,
+   426→    buildBaseline: t.dashboard.buildBaseline,
+   427→    buildBaselineBody: t.dashboard.buildBaselineBody,
+   428→    squatDepthImproving: t.dashboard.squatDepthImproving,
+   429→    squatDepthImprovingBody: t.dashboard.squatDepthImprovingBody,
+   430→    watchSquatDepth: t.dashboard.watchSquatDepth,
+   431→    watchSquatDepthBody: t.dashboard.watchSquatDepthBody,
+   432→    lowerBodyTempoFast: t.dashboard.lowerBodyTempoFast,
+   433→    lowerBodyTempoFastBody: t.dashboard.lowerBodyTempoFastBody,
+   434→    pushupImproving: t.dashboard.pushupImproving,
+   435→    pushupImprovingBody: t.dashboard.pushupImprovingBody,
+   436→    consistencyCompounds: t.dashboard.consistencyCompounds,
+   437→    consistencyCompoundsBody: t.dashboard.consistencyCompoundsBody,
+   438→  };
+   439→  const insights = buildInsights(sessions, insightTr);
+   440→  const recentSessions = sessions.slice(0, 8);
+   441→
+   442→  const containerVariants = {
+   443→    hidden: { opacity: 0 },
+   444→    show: { opacity: 1, transition: { staggerChildren: 0.04 } },
+   445→  };
+   446→  const itemVariants = {
+   447→    hidden: { opacity: 0, y: 8 },
+   448→    show: {
+   449→      opacity: 1,
+   450→      y: 0,
+   451→      transition: { duration: 0.3, ease: "easeOut" as const },
+   452→    },
+   453→  };
+   454→
+   455→  return (
+   456→    <div className="space-y-8">
+   457→      {/* Header */}
+   458→      <motion.div
+   459→        initial={{ opacity: 0, y: 10 }}
+   460→        animate={{ opacity: 1, y: 0 }}
+   461→        transition={{ duration: 0.4, ease: "easeOut" }}
+   462→        className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between"
+   463→      >
+   464→        <SectionHeading
+   465→          eyebrow={t.dashboard.yourDashboard}
+   466→          title={t.dashboard.welcomeBack(user.name)}
+   467→          description={t.dashboard.dashboardDesc}
+   468→        />
+   469→        <Button size="lg" onClick={() => go("training_select")}>
+   470→          <Dumbbell className="h-4 w-4" />
+   471→          {t.dashboard.startWorkout}
+   472→        </Button>
+   473→      </motion.div>
+   474→
+   475→      {/* AI Coaching Summary */}
+   476→      <motion.div
+   477→        initial={{ opacity: 0, y: 10 }}
+   478→        animate={{ opacity: 1, y: 0 }}
+   479→        transition={{ duration: 0.4, delay: 0.05 }}
+   480→      >
+   481→        <SectionHeading
+   482→          eyebrow="AI"
+   483→          title={t.dashboard.aiCoachingSummary}
+   484→          description=""
+   485→        />
+   486→      </motion.div>
+   487→      <motion.div
+   488→        variants={containerVariants}
+   489→        initial="hidden"
+   490→        animate="show"
+   491→        className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4"
+   492→      >
+   493→        {(() => {
+   494→          const insights = MOCK_AI_INSIGHTS[activeUserId] ?? [];
+   495→          const insightKeys = [
+   496→            "recommendation", "readiness", "movement_issue",
+   497→            "improvement", "intensity", "next_focus", "body_composition",
+   498→          ] as const;
+   499→          const exampleValues = [
+   500→            t.dashboard.aiRecExample,
+   501→            t.dashboard.aiReadinessExample,
+   502→            t.dashboard.aiIssueExample,
+   503→            t.dashboard.aiImprovementExample,
+   504→            t.dashboard.aiIntensityExample,
+   505→            t.dashboard.aiNextFocusExample,
+   506→            t.dashboard.aiBodyCompExample,
+   507→          ];
+   508→          const accents: ("emerald" | "cyan" | "amber" | "rose")[] = [
+   509→            "emerald", "cyan", "amber", "emerald", "cyan", "amber", "rose",
+   510→          ];
+   511→          return insightKeys.map((key, i) => (
+   512→            <motion.div key={key} variants={itemVariants}>
+   513→              <GlassCard className="p-4">
+   514→                <p className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
+   515→                  {t.dashboard[`aiInsight_${key}`]}
+   516→                </p>
+   517→                <p className={cn("mt-1.5 text-sm font-medium", accents[i] === "emerald" && "text-emerald-300", accents[i] === "cyan" && "text-cyan-300", accents[i] === "amber" && "text-amber-300", accents[i] === "rose" && "text-rose-300")}>
+   518→                  {insights[i]?.value ?? exampleValues[i]}
+   519→                </p>
+   520→              </GlassCard>
+   521→            </motion.div>
+   522→          ));
+   523→        })()}
+   524→        {/* Body composition link */}
+   525→        <motion.div variants={itemVariants}>
+   526→          <Button
+   527→            variant="outline"
+   528→            className="w-full border-dashed border-white/15 bg-white/[0.02] hover:border-emerald-400/30 hover:bg-emerald-500/5"
+   529→            onClick={() => go("body_composition")}
+   530→          >
+   531→            <Scale className="h-4 w-4" />
+   532→            {t.dashboard.viewBodyComposition}
+   533→            <ArrowRight className="h-4 w-4" />
+   534→          </Button>
+   535→        </motion.div>
+   536→      </motion.div>
+   537→
+   538→      {/* Standard Stat tiles */}
+   539→      <SectionHeading
+   540→        eyebrow="Stats"
+   541→        title={t.dashboard.yourDashboard}
+   542→        description=""
+   543→      />
+   544→      <motion.div
+   545→        variants={containerVariants}
+   546→        initial="hidden"
+   547→        animate="show"
+   548→        className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3"
+   549→      >
+   550→        <motion.div variants={itemVariants}>
+   551→          <StatTile
+   552→            label={t.dashboard.thisWeek}
+   553→            value={weekSessions.length}
+   554→            unit={t.dashboard.workoutsUnit}
+   555→            accent="emerald"
+   556→            icon={<Dumbbell className="h-4 w-4" />}
+   557→            hint={t.dashboard.activeDays(weekDaysTrained)}
+   558→          />
+   559→        </motion.div>
+   560→        <motion.div variants={itemVariants}>
+   561→          <StatTile
+   562→            label={t.dashboard.trainingTime}
+   563→            value={fmtDuration(totalDuration)}
+   564→            accent="cyan"
+   565→            icon={<Clock className="h-4 w-4" />}
+   566→            hint={t.dashboard.acrossSessions(sessions.length)}
+   567→          />
+   568→        </motion.div>
+   569→        <motion.div variants={itemVariants}>
+   570→          <StatTile
+   571→            label={t.dashboard.totalReps}
+   572→            value={totalReps}
+   573→            accent="emerald"
+   574→            icon={<Repeat2 className="h-4 w-4" />}
+   575→            hint={t.dashboard.allMovementsCombined}
+   576→          />
+   577→        </motion.div>
+   578→        <motion.div variants={itemVariants}>
+   579→          <StatTile
+   580→            label={t.dashboard.avgFormScore}
+   581→            value={avgFormScore}
+   582→            unit="/100"
+   583→            accent={scoreAccent(avgFormScore)}
+   584→            icon={<Activity className="h-4 w-4" />}
+   585→            hint={t.dashboard.acrossAllSessions}
+   586→          />
+   587→        </motion.div>
+   588→        <motion.div variants={itemVariants}>
+   589→          <StatTile
+   590→            label={t.dashboard.caloriesBurned}
+   591→            value={totalCalories}
+   592→            unit="kcal"
+   593→            accent="amber"
+   594→            icon={<Flame className="h-4 w-4" />}
+   595→            hint={t.dashboard.cumulativeEstimate}
+   596→          />
+   597→        </motion.div>
+   598→        <motion.div variants={itemVariants}>
+   599→          <StatTile
+   600→            label={t.dashboard.bestMovement}
+   601→            value={
+   602→              bestExercise ? (
+   603→                <span className="text-lg font-medium leading-snug">
+   604→                  {bestExercise.exerciseName}
+   605→                </span>
+   606→              ) : (
+   607→                "—"
+   608→              )
+   609→            }
+   610→            accent="emerald"
+   611→            icon={<Target className="h-4 w-4" />}
+   612→            hint={bestExercise ? t.dashboard.avgFormPct(bestExercise.avgScore) : undefined}
+   613→          />
+   614→        </motion.div>
+   615→        <motion.div variants={itemVariants}>
+   616→          <StatTile
+   617→            label={t.dashboard.needsAttention}
+   618→            value={
+   619→              needsAttention ? (
+   620→                <span className="text-lg font-medium leading-snug">
+   621→                  {needsAttention}
+   622→                </span>
+   623→              ) : (
+   624→                "—"
+   625→              )
+   626→            }
+   627→            accent="amber"
+   628→            icon={<AlertTriangle className="h-4 w-4" />}
+   629→            hint={t.dashboard.mostCommonFocusArea}
+   630→          />
+   631→        </motion.div>
+   632→        <motion.div variants={itemVariants}>
+   633→          <StatTile
+   634→            label={t.dashboard.weeklyConsistency}
+   635→            value={`${weekDaysTrained} / ${weeklyTarget}`}
+   636→            unit={t.dashboard.daysUnit}
+   637→            accent="cyan"
+   638→            icon={<CalendarCheck className="h-4 w-4" />}
+   639→            hint={t.dashboard.activeDaysVsTarget}
+   640→          />
+   641→        </motion.div>
+   642→      </motion.div>
+   643→
+   644→      {/* Charts */}
+   645→      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 xl:grid-cols-3">
+   646→        <ChartCard
+   647→          title={t.dashboard.formScoreTrend}
+   648→          description={t.dashboard.formScoreTrendDesc}
+   649→        >
+   650→          <ResponsiveContainer width="100%" height={240}>
+   651→            <AreaChart
+   652→              data={formTrendData}
+   653→              margin={{ top: 10, right: 10, left: -12, bottom: 0 }}
+   654→            >
+   655→              <defs>
+   656→                <linearGradient id="formGrad" x1="0" y1="0" x2="0" y2="1">
+   657→                  <stop offset="0%" stopColor="#34d399" stopOpacity={0.5} />
+   658→                  <stop offset="100%" stopColor="#34d399" stopOpacity={0} />
+   659→                </linearGradient>
+   660→              </defs>
+   661→              <CartesianGrid stroke={GRID_STROKE} vertical={false} />
+   662→              <XAxis
+   663→                dataKey="date"
+   664→                tick={AXIS_TICK}
+   665→                axisLine={false}
+   666→                tickLine={false}
+   667→              />
+   668→              <YAxis
+   669→                domain={[50, 100]}
+   670→                tick={AXIS_TICK}
+   671→                axisLine={false}
+   672→                tickLine={false}
+   673→                width={36}
+   674→              />
+   675→              <Tooltip
+   676→                contentStyle={tooltipStyle}
+   677→                labelStyle={{ color: "#94a3b8" }}
+   678→                itemStyle={{ color: "#34d399" }}
+   679→              />
+   680→              <Area
+   681→                type="monotone"
+   682→                dataKey="score"
+   683→                name={t.dashboard.formScoreLegend}
+   684→                stroke="#34d399"
+   685→                strokeWidth={2}
+   686→                fill="url(#formGrad)"
+   687→                dot={{ r: 3, fill: "#34d399" }}
+   688→                activeDot={{ r: 4 }}
+   689→              />
+   690→            </AreaChart>
+   691→          </ResponsiveContainer>
+   692→        </ChartCard>
+   693→
+   694→        <ChartCard
+   695→          title={t.dashboard.repsBySession}
+   696→          description={t.dashboard.repsBySessionDesc}
+   697→        >
+   698→          <ResponsiveContainer width="100%" height={240}>
+   699→            <BarChart
+   700→              data={repsData}
+   701→              margin={{ top: 10, right: 10, left: -12, bottom: 0 }}
+   702→            >
+   703→              <CartesianGrid stroke={GRID_STROKE} vertical={false} />
+   704→              <XAxis
+   705→                dataKey="date"
+   706→                tick={AXIS_TICK}
+   707→                axisLine={false}
+   708→                tickLine={false}
+   709→              />
+   710→              <YAxis
+   711→                tick={AXIS_TICK}
+   712→                axisLine={false}
+   713→                tickLine={false}
+   714→                width={36}
+   715→              />
+   716→              <Tooltip
+   717→                contentStyle={tooltipStyle}
+   718→                labelStyle={{ color: "#94a3b8" }}
+   719→                itemStyle={{ color: "#22d3ee" }}
+   720→                cursor={{ fill: "rgba(255,255,255,0.04)" }}
+   721→              />
+   722→              <Bar
+   723→                dataKey="reps"
+   724→                name={t.dashboard.totalRepsLegend}
+   725→                fill="#22d3ee"
+   726→                radius={[4, 4, 0, 0]}
+   727→              />
+   728→            </BarChart>
+   729→          </ResponsiveContainer>
+   730→        </ChartCard>
+   731→
+   732→        <ChartCard
+   733→          title={t.dashboard.caloriesPerSession}
+   734→          description={t.dashboard.caloriesPerSessionDesc}
+   735→        >
+   736→          <ResponsiveContainer width="100%" height={240}>
+   737→            <BarChart
+   738→              data={caloriesData}
+   739→              margin={{ top: 10, right: 10, left: -12, bottom: 0 }}
+   740→            >
+   741→              <CartesianGrid stroke={GRID_STROKE} vertical={false} />
+   742→              <XAxis
+   743→                dataKey="date"
+   744→                tick={AXIS_TICK}
+   745→                axisLine={false}
+   746→                tickLine={false}
+   747→              />
+   748→              <YAxis
+   749→                tick={AXIS_TICK}
+   750→                axisLine={false}
+   751→                tickLine={false}
+   752→                width={36}
+   753→              />
+   754→              <Tooltip
+   755→                contentStyle={tooltipStyle}
+   756→                labelStyle={{ color: "#94a3b8" }}
+   757→                itemStyle={{ color: "#fbbf24" }}
+   758→                cursor={{ fill: "rgba(255,255,255,0.04)" }}
+   759→              />
+   760→              <Bar
+   761→                dataKey="calories"
+   762→                name={t.dashboard.caloriesLegend}
+   763→                fill="#fbbf24"
+   764→                radius={[4, 4, 0, 0]}
+   765→              />
+   766→            </BarChart>
+   767→          </ResponsiveContainer>
+   768→        </ChartCard>
+   769→
+   770→        <ChartCard
+   771→          title={t.dashboard.exerciseDistribution}
+   772→          description={t.dashboard.exerciseDistributionDesc}
+   773→        >
+   774→          <ResponsiveContainer width="100%" height={240}>
+   775→            <PieChart>
+   776→              <Pie
+   777→                data={exerciseDist}
+   778→                dataKey="value"
+   779→                nameKey="name"
+   780→                innerRadius={58}
+   781→                outerRadius={88}
+   782→                paddingAngle={2}
+   783→                stroke="none"
+   784→              >
+   785→                {exerciseDist.map((entry) => (
+   786→                  <Cell key={entry.name} fill={entry.color} />
+   787→                ))}
+   788→              </Pie>
+   789→              <Tooltip
+   790→                contentStyle={tooltipStyle}
+   791→                labelStyle={{ color: "#94a3b8" }}
+   792→                itemStyle={{ color: "#e2e8f0" }}
+   793→              />
+   794→              <Legend
+   795→                iconType="circle"
+   796→                formatter={(value) => (
+   797→                  <span className="text-xs text-muted-foreground">
+   798→                    {value}
+   799→                  </span>
+   800→                )}
+   801→              />
+   802→            </PieChart>
+   803→          </ResponsiveContainer>
+   804→        </ChartCard>
+   805→
+   806→        <ChartCard
+   807→          title={t.dashboard.repQuality}
+   808→          description={t.dashboard.repQualityDesc}
+   809→        >
+   810→          <ResponsiveContainer width="100%" height={240}>
+   811→            <BarChart
+   812→              data={repQualityData}
+   813→              margin={{ top: 10, right: 10, left: -12, bottom: 0 }}
+   814→            >
+   815→              <CartesianGrid stroke={GRID_STROKE} vertical={false} />
+   816→              <XAxis
+   817→                dataKey="date"
+   818→                tick={AXIS_TICK}
+   819→                axisLine={false}
+   820→                tickLine={false}
+   821→              />
+   822→              <YAxis
+   823→                tick={AXIS_TICK}
+   824→                axisLine={false}
+   825→                tickLine={false}
+   826→                width={36}
+   827→              />
+   828→              <Tooltip
+   829→                contentStyle={tooltipStyle}
+   830→                labelStyle={{ color: "#94a3b8" }}
+   831→                itemStyle={{ color: "#e2e8f0" }}
+   832→                cursor={{ fill: "rgba(255,255,255,0.04)" }}
+   833→              />
+   834→              <Legend
+   835→                iconType="circle"
+   836→                formatter={(value) => (
+   837→                  <span className="text-xs text-muted-foreground">
+   838→                    {value}
+   839→                  </span>
+   840→                )}
+   841→              />
+   842→              <Bar
+   843→                dataKey="valid"
+   844→                name={t.summary.valid}
+   845→                stackId="a"
+   846→                fill="#34d399"
+   847→                radius={[0, 0, 0, 0]}
+   848→              />
+   849→              <Bar
+   850→                dataKey="incomplete"
+   851→                name={t.summary.incomplete}
+   852→                stackId="a"
+   853→                fill="#fb7185"
+   854→                radius={[4, 4, 0, 0]}
+   855→              />
+   856→            </BarChart>
+   857→          </ResponsiveContainer>
+   858→        </ChartCard>
+   859→
+   860→        {/* Insight highlight card to fill the 6th slot on xl grids */}
+   861→        <GlassCard className="p-5 sm:p-6">
+   862→          <div className="flex h-full flex-col">
+   863→            <div className="mb-3 flex items-center gap-2">
+   864→              <div className="grid h-9 w-9 place-items-center rounded-lg bg-emerald-500/10 text-emerald-300 ring-1 ring-emerald-400/20">
+   865→                <Lightbulb className="h-4 w-4" />
+   866→              </div>
+   867→              <div>
+   868→                <h3 className="text-sm font-semibold">{t.dashboard.aiCoachSummary}</h3>
+   869→                <p className="text-xs text-muted-foreground">
+   870→                  {t.dashboard.aiCoachSummaryDesc}
+   871→                </p>
+   872→              </div>
+   873→            </div>
+   874→            <div className="flex-1 space-y-3">
+   875→              <p className="text-sm text-muted-foreground">
+   876→                {needsAttention
+   877→                  ? t.dashboard.aiCoachPriority(needsAttention)
+   878→                  : t.dashboard.aiCoachGood}
+   879→              </p>
+   880→              <div className="flex flex-wrap gap-2">
+   881→                <Pill tone="emerald">
+   882→                  <TrendingUp className="h-3 w-3" />
+   883→                  {t.dashboard.sessionsLogged(sessions.length)}
+   884→                </Pill>
+   885→                {bestExercise ? (
+   886→                  <Pill tone="cyan">
+   887→                    <Target className="h-3 w-3" />
+   888→                    {bestExercise.exerciseName}
+   889→                  </Pill>
+   890→                ) : null}
+   891→              </div>
+   892→            </div>
+   893→            <Button
+   894→              variant="outline"
+   895→              size="sm"
+   896→              className="mt-4 w-full"
+   897→              onClick={() => go("reports")}
+   898→            >
+   899→              {t.viewDetailedReports}
+   900→              <ArrowRight className="h-4 w-4" />
+   901→            </Button>
+   902→          </div>
+   903→        </GlassCard>
+   904→      </div>
+   905→
+   906→      {/* Recent sessions table */}
+   907→      <GlassCard className="p-5 sm:p-6">
+   908→        <div className="mb-4 flex items-center justify-between">
+   909→          <div>
+   910→            <h3 className="text-base font-semibold">{t.dashboard.recentSessions}</h3>
+   911→            <p className="text-xs text-muted-foreground">
+   912→              {t.dashboard.recentSessionsDesc(recentSessions.length)}
+   913→            </p>
+   914→          </div>
+   915→          <Button variant="ghost" size="sm" onClick={() => go("reports")}>
+   916→            {t.dashboard.viewAll}
+   917→            <ArrowRight className="h-4 w-4" />
+   918→          </Button>
+   919→        </div>
+   920→        <div className="fancy-scroll overflow-x-auto">
+   921→          <Table className="min-w-[760px]">
+   922→            <TableHeader>
+   923→              <TableRow className="border-white/10">
+   924→                <TableHead className="text-muted-foreground">{t.dashboard.date}</TableHead>
+   925→                <TableHead className="text-muted-foreground">{t.dashboard.workout}</TableHead>
+   926→                <TableHead className="text-muted-foreground">{t.dashboard.duration}</TableHead>
+   927→                <TableHead className="text-muted-foreground">
+   928→                  {t.dashboard.avgForm}
+   929→                </TableHead>
+   930→                <TableHead className="text-right text-muted-foreground">
+   931→                  {t.dashboard.reps}
+   932→                </TableHead>
+   933→                <TableHead className="text-right text-muted-foreground">
+   934→                  {t.dashboard.cal}
+   935→                </TableHead>
+   936→                <TableHead className="text-muted-foreground">
+   937→                  {t.dashboard.mainIssue}
+   938→                </TableHead>
+   939→              </TableRow>
+   940→            </TableHeader>
+   941→            <TableBody>
+   942→              {recentSessions.map((s) => (
+   943→                <TableRow
+   944→                  key={s.id}
+   945→                  className="cursor-pointer border-white/5 hover:bg-white/5"
+   946→                  onClick={() => go("summary")}
+   947→                >
+   948→                  <TableCell className="text-muted-foreground">
+   949→                    {fmtDate(s.date)}
+   950→                  </TableCell>
+   951→                  <TableCell className="font-medium">{s.workoutName}</TableCell>
+   952→                  <TableCell className="text-muted-foreground">
+   953→                    {fmtDuration(s.durationSec)}
+   954→                  </TableCell>
+   955→                  <TableCell>
+   956→                    <div className="flex items-center gap-2">
+   957→                      <span
+   958→                        className={cn(
+   959→                          "tabular-nums font-medium",
+   960→                          scoreColor(s.averageFormScore)
+   961→                        )}
+   962→                      >
+   963→                        {s.averageFormScore}
+   964→                      </span>
+   965→                      <div className="h-1.5 w-14 overflow-hidden rounded-full bg-white/10">
+   966→                        <div
+   967→                          className={cn(
+   968→                            "h-full rounded-full",
+   969→                            scoreBarClass(s.averageFormScore)
+   970→                          )}
+   971→                          style={{ width: `${s.averageFormScore}%` }}
+   972→                        />
+   973→                      </div>
+   974→                    </div>
+   975→                  </TableCell>
+   976→                  <TableCell className="text-right tabular-nums">
+   977→                    {s.totalReps}
+   978→                  </TableCell>
+   979→                  <TableCell className="text-right tabular-nums text-muted-foreground">
+   980→                    {s.caloriesBurned}
+   981→                  </TableCell>
+   982→                  <TableCell>
+   983→                    <Pill tone="amber">
+   984→                      <AlertTriangle className="h-3 w-3" />
+   985→                      {s.needsAttention}
+   986→                    </Pill>
+   987→                  </TableCell>
+   988→                </TableRow>
+   989→              ))}
+   990→            </TableBody>
+   991→          </Table>
+   992→        </div>
+   993→      </GlassCard>
+   994→
+   995→      {/* Insight cards */}
+   996→      <div>
+   997→        <SectionHeading
+   998→          eyebrow={t.dashboard.aiInsights}
+   999→          title={t.dashboard.whatMirrorNoticed}
+  1000→          description={t.dashboard.whatMirrorNoticedDesc}
+  1001→          className="mb-4"
+  1002→        />
+  1003→        <motion.div
+  1004→          variants={containerVariants}
+  1005→          initial="hidden"
+  1006→          animate="show"
+  1007→          className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4"
+  1008→        >
+  1009→          {insights.map((insight, idx) => (
+  1010→            <motion.div key={idx} variants={itemVariants}>
+  1011→              <InsightCard insight={insight} />
+  1012→            </motion.div>
+  1013→          ))}
+  1014→        </motion.div>
+  1015→      </div>
+  1016→
+  1017→      {/* Bottom CTA */}
+  1018→      <div className="flex justify-center pt-2">
+  1019→        <Button variant="outline" size="lg" onClick={() => go("reports")}>
+  1020→          {t.dashboard.viewFullReports}
+  1021→          <ArrowRight className="h-4 w-4" />
+  1022→        </Button>
+  1023→      </div>
+  1024→    </div>
+  1025→  );
+  1026→}
+  1027→
+  1028→// ---- Sub-components ---------------------------------------------------------
+  1029→
+  1030→function ChartCard({
+  1031→  title,
+  1032→  description,
+  1033→  children,
+  1034→}: {
+  1035→  title: string;
+  1036→  description: string;
+  1037→  children: React.ReactNode;
+  1038→}) {
+  1039→  return (
+  1040→    <GlassCard className="p-5 sm:p-6">
+  1041→      <div className="mb-3">
+  1042→        <h3 className="text-base font-semibold">{title}</h3>
+  1043→        <p className="text-xs text-muted-foreground">{description}</p>
+  1044→      </div>
+  1045→      {children}
+  1046→    </GlassCard>
+  1047→  );
+  1048→}
+  1049→
+  1050→function InsightCard({ insight }: { insight: Insight }) {
+  1051→  const tones: Record<Insight["tone"], string> = {
+  1052→    emerald: "bg-emerald-500/10 text-emerald-300 ring-emerald-400/20",
+  1053→    cyan: "bg-cyan-500/10 text-cyan-300 ring-cyan-400/20",
+  1054→    amber: "bg-amber-500/10 text-amber-300 ring-amber-400/20",
+  1055→    rose: "bg-rose-500/10 text-rose-300 ring-rose-400/20",
+  1056→  };
+  1057→  return (
+  1058→    <GlassCard className="h-full p-5">
+  1059→      <div className="flex items-start gap-3">
+  1060→        <div
+  1061→          className={cn(
+  1062→            "grid h-9 w-9 shrink-0 place-items-center rounded-lg ring-1",
+  1063→            tones[insight.tone]
+  1064→          )}
+  1065→        >
+  1066→          {insight.icon}
+  1067→        </div>
+  1068→        <div className="space-y-1">
+  1069→          <h4 className="text-sm font-semibold leading-tight">
+  1070→            {insight.title}
+  1071→          </h4>
+  1072→          <p className="text-xs leading-relaxed text-muted-foreground">
+  1073→            {insight.body}
+  1074→          </p>
+  1075→        </div>
+  1076→      </div>
+  1077→    </GlassCard>
+  1078→  );
+  1079→}
